@@ -1,215 +1,263 @@
-import { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import api, { errorMessage, photoUrl } from '../services/api';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, BadgeCheck, MessageCircle } from 'lucide-react';
+import OfferCard from '../components/OfferCard';
+import { Badge, Button, CropPicture, Dialog, Empty, ErrorNote, Field, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { adStatus } from '../lib/ads';
+import { date, kg, money } from '../lib/format';
+import { toast } from '../lib/toast';
+import { useApi } from '../lib/useApi';
+import api, { errorMessage, photoUrl } from '../services/api';
+import type { Ad, Offer } from '../types';
 
-type Ad = {
-  _id: string;
-  cropName: string;
-  quantity: number;
-  pricePerKg: number;
-  harvestTime: string;
-  description: string;
-  farmLocation?: { village?: string; district?: string; state?: string };
-  isVerified?: boolean;
-  images?: string[];
-  farmerId?: { _id: string; name: string } | string;
-};
-
-function AdDetailsPage() {
-  const { id } = useParams();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [ad, setAd] = useState<Ad | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [offerPrice, setOfferPrice] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [sendingOffer, setSendingOffer] = useState(false);
-  const [offerMessage, setOfferMessage] = useState('');
-  const [offerSuccess, setOfferSuccess] = useState(false);
-  const [startingChat, setStartingChat] = useState(false);
-  const [chatError, setChatError] = useState('');
-
-  useEffect(() => {
-    const fetchAd = async () => {
-      if (!id) { setError('Ad id is missing'); setLoading(false); return; }
-      setLoading(true); setError('');
-      try {
-        const response = await api.get(`/api/ads/${id}`);
-        setAd(response.data?.data || null);
-      } catch (err) {
-        setError(errorMessage(err, 'Failed to fetch ad details'));
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAd();
-  }, [id]);
-
-  const onSendOffer = async () => {
-    setOfferMessage(''); setOfferSuccess(false);
-    if (!id || !(Number(offerPrice) > 0) || !(Number(quantity) > 0)) {
-      setOfferMessage('Enter a price and a quantity'); return;
-    }
-    setSendingOffer(true);
-    try {
-      await api.post('/api/offers', { adId: id, offerPrice: Number(offerPrice), quantity: Number(quantity) });
-      setOfferMessage('Offer sent successfully. The farmer can now accept or reject it.');
-      setOfferSuccess(true); setOfferPrice('');
-    } catch (err) {
-      setOfferMessage(errorMessage(err, 'Failed to send offer'));
-    } finally {
-      setSendingOffer(false);
-    }
-  };
-
-  const onStartChat = async (farmerId: string) => {
-    setChatError('');
-    setStartingChat(true);
-    try {
-      const res = await api.post('/api/chat', { otherUserId: farmerId, adId: id });
-      const chatId = res.data?.data?._id;
-      if (chatId) navigate(`/chat/${chatId}`);
-    } catch (err) {
-      setChatError(errorMessage(err, 'Could not start chat'));
-    } finally {
-      setStartingChat(false);
-    }
-  };
-
-  if (loading) return <p className="home-state loading"><span className="spinner" /> Loading ad details...</p>;
-  if (error) return <p className="home-state error">{error}</p>;
-  if (!ad) return <p className="home-state">Ad not found.</p>;
-
-  const location = [ad.farmLocation?.village, ad.farmLocation?.district, ad.farmLocation?.state]
-    .filter(Boolean).join(', ');
-
+/** Where this price sits between the cheapest and the dearest listing of the same crop. */
+function PriceRange({ ad }: { ad: Ad }) {
+  const m = ad.market;
+  if (!m) return <p className="muted">No other verified {ad.cropName.toLowerCase()} on sale to compare with.</p>;
+  const low = Math.min(m.lowest, ad.pricePerKg);
+  const high = Math.max(m.highest, ad.pricePerKg);
+  const at = (n: number) => `${high === low ? 50 : ((n - low) / (high - low)) * 100}%`;
+  const gap = Math.round(((ad.pricePerKg - m.average) / m.average) * 100);
   return (
-    <div className="ad-details-page">
-      {/* Left: Ad info */}
-      <div className="ad-detail-card">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
-          <h1 className="ad-detail-title">{ad.cropName}</h1>
-          {ad.isVerified
-            ? <span className="verified-badge">Verified</span>
-            : <span className="pending-badge">Pending Verification</span>
-          }
-        </div>
-
-        {!!ad.images?.length && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, margin: '16px 0' }}>
-            {ad.images.map((src, i) => <img key={src} src={photoUrl(src)} alt={`${ad.cropName}, photo ${i + 1}`} style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 8 }} />)}
-          </div>
-        )}
-
-        <div className="ad-meta-grid">
-          <div className="ad-meta-item">
-            <div className="ad-meta-label">Price per Kg</div>
-            <div className="ad-meta-value price">Rs. {ad.pricePerKg}</div>
-          </div>
-          <div className="ad-meta-item">
-            <div className="ad-meta-label">Quantity Available</div>
-            <div className="ad-meta-value">{ad.quantity} kg</div>
-          </div>
-          <div className="ad-meta-item">
-            <div className="ad-meta-label">Harvest Date</div>
-            <div className="ad-meta-value" style={{ fontSize: 15 }}>
-              {ad.harvestTime ? new Date(ad.harvestTime).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '-'}
-            </div>
-          </div>
-          <div className="ad-meta-item">
-            <div className="ad-meta-label">Status</div>
-            <div className="ad-meta-value" style={{ fontSize: 15, color: ad.isVerified ? 'var(--success)' : 'var(--primary)' }}>
-              {ad.isVerified ? 'Verified' : 'Pending Review'}
-            </div>
-          </div>
-        </div>
-
-        {location && <div className="location-tag">{location}</div>}
-
-        {ad.description && (
-          <>
-            <p style={{ fontWeight: 700, marginTop: 20, marginBottom: 6, fontSize: 15 }}>About this listing</p>
-            <p className="ad-description">{ad.description}</p>
-          </>
-        )}
-
-        <Link to="/dashboard" className="secondary-btn" style={{ marginTop: 20, display: 'inline-flex', width: 'auto' }}>
-          Back to Dashboard
-        </Link>
-      </div>
-
-      {/* Right: Offer panel (buyers only) */}
-      {user?.role === 'buyer' && (
-        <div className="offer-box">
-          <h3>Make an Offer</h3>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-            Listed at <strong style={{ color: 'var(--primary)' }}>Rs. {ad.pricePerKg}/kg</strong> — propose your price below
-          </p>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="offer-price">Your Offer Price (Rs. per kg)</label>
-            <input
-              id="offer-price"
-              className="form-input"
-              type="number"
-              min="0"
-              placeholder={`e.g. ${Math.round(ad.pricePerKg * 0.9)}`}
-              value={offerPrice}
-              onChange={(e) => setOfferPrice(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="offer-quantity">Quantity (kg)</label>
-            <input id="offer-quantity" className="form-input" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-          </div>
-
-          <button className="primary-btn" type="button" onClick={onSendOffer} disabled={sendingOffer || !user}>
-            {sendingOffer
-              ? <><span className="spinner" style={{ borderTopColor: '#fff' }} /> Sending...</>
-              : 'Send Offer'
-            }
-          </button>
-
-          {offerMessage && (
-            <p className={`offer-message${offerSuccess ? ' success' : ''}`}>{offerMessage}</p>
-          )}
-
-          {/* Start Chat with Farmer */}
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border-light)' }} />
-          <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', textAlign: 'center' }}>or</p>
-          <button
-            className="secondary-btn"
-            type="button"
-            style={{ width: '100%', justifyContent: 'center' }}
-            disabled={startingChat}
-            onClick={() => {
-              const fId = typeof ad.farmerId === 'string' ? ad.farmerId : ad.farmerId?._id;
-              if (fId) onStartChat(fId);
-            }}
-          >
-            {startingChat
-              ? <><span className="spinner" /> Starting chat...</>
-              : 'Chat with Farmer'
-            }
-          </button>
-          {chatError && <p className="offer-message">{chatError}</p>}
-        </div>
-      )}
-
-      {/* If not a buyer, show a note */}
-      {user && user.role !== 'buyer' && (
-        <div className="offer-box">
-          <h3>Offer Panel</h3>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-            Only buyers can submit offers on listings.
-          </p>
-        </div>
-      )}
+    <div className="range">
+      <p>{gap === 0 ? 'Same as' : <><b>{Math.abs(gap)}% {gap < 0 ? 'below' : 'above'}</b></>} the average of {m.listings} other {m.listings === 1 ? 'listing' : 'listings'}</p>
+      <div className="range-line" aria-hidden="true"><i style={{ left: at(m.average) }} data-label="Average" /><i className="this" style={{ left: at(ad.pricePerKg) }} /></div>
+      <p className="range-ends"><span>{money(low)}</span><span>average {money(m.average)}</span><span>{money(high)}</span></p>
     </div>
   );
 }
 
-export default AdDetailsPage;
+function OfferForm({ ad, onSent }: { ad: Ad; onSent: () => void }) {
+  const [price, setPrice] = useState(String(ad.pricePerKg));
+  const [quantity, setQuantity] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api.post('/api/offers', { adId: ad._id, offerPrice: Number(price), quantity: Number(quantity) });
+      toast('Offer sent to the farmer');
+      onSent();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not send the offer. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="form" onSubmit={submit}>
+      <h2>Make an offer</h2>
+      <div className="form-row">
+        <Field label="Quantity" type="number" min="1" step="any" max={ad.availableQuantity} required suffix="kg" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        <Field label="Your price per kg" type="number" min="0.01" step="0.01" required suffix="₹" value={price} onChange={(e) => setPrice(e.target.value)} />
+      </div>
+      <p className="sum">Total <b>{money((Number(price) || 0) * (Number(quantity) || 0))}</b></p>
+      <ErrorNote>{error}</ErrorNote>
+      <Button type="submit" busy={busy}>Send offer</Button>
+    </form>
+  );
+}
+
+function EditDialog({ ad, onClose, onSaved }: { ad: Ad; onClose: () => void; onSaved: () => void }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [description, setDescription] = useState(ad.description);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      await api.patch(`/api/ads/${ad._id}`, { pricePerKg: Number(data.get('price')), availableQuantity: Number(data.get('available')), description });
+      toast('Listing updated');
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save. Try again.'));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={`Edit ${ad.cropName}`} onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <div className="form-row">
+          <Field label="Price per kg" name="price" type="number" min="0.01" step="0.01" required suffix="₹" defaultValue={ad.pricePerKg} />
+          <Field label="Still available" name="available" type="number" min="0" step="any" required suffix="kg" defaultValue={ad.availableQuantity} />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-description">Description</label>
+          <textarea id="edit-description" rows={5} maxLength={2000} required value={description} onChange={(e) => setDescription(e.target.value)} />
+          {(ad.isVerified || ad.rejectionReason) && <small>A new description is checked by a representative again.</small>}
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" busy={busy}>Save</Button>
+      </form>
+    </Dialog>
+  );
+}
+
+function ReviewBox({ ad, onDone }: { ad: Ad; onDone: () => void }) {
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const send = async (action: 'verify' | 'reject') => {
+    setBusy(action);
+    setError('');
+    try {
+      await api.put(`/api/ads/${ad._id}/${action}`, action === 'reject' ? { reason } : undefined);
+      toast(action === 'verify' ? `${ad.cropName} is verified. Buyers can see it now.` : 'Sent back to the farmer');
+      setRejecting(false);
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save the review. Try again.'));
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <>
+      <h2>Check this listing</h2>
+      <p className="muted">Compare the crop, quantity and place with what the farmer told you.</p>
+      {!rejecting && <ErrorNote>{error}</ErrorNote>}
+      <div className="row">
+        <Button busy={busy === 'verify'} onClick={() => send('verify')}>Verify</Button>
+        <Button look="plain" onClick={() => setRejecting(true)}>Send back</Button>
+      </div>
+      {rejecting && (
+        <Dialog title="What should the farmer change?" onClose={() => setRejecting(false)}>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); send('reject'); }}>
+            <div className="field">
+              <label htmlFor="reason">Reason, shown to the farmer</label>
+              <textarea id="reason" rows={3} maxLength={300} required value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+            <ErrorNote>{error}</ErrorNote>
+            <Button type="submit" busy={busy === 'reject'}>Send back</Button>
+          </form>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+export default function AdDetailsPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const loaded = useApi<Ad>(`/api/ads/${id}`, 'listing order');
+  // The list already had most of this, so show it at once and fill in the rest.
+  const ad: Ad | null = loaded.data || (loaded.error ? null : state?.ad) || null;
+  const isOwner = Boolean(ad && ad.farmerId?._id === user?._id);
+  const buyer = user?.role === 'buyer';
+  const offers = useApi<Offer[]>(ad && (isOwner || buyer) ? `/api/offers/${id}` : null, 'offer order');
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [photo, setPhoto] = useState(0);
+
+  if (!ad) {
+    return loaded.error
+      ? <Empty title="This listing is not available" action={<Link className="btn btn-solid" to="/market">Back to the listings</Link>}>{loaded.error}</Empty>
+      : <Skeletons count={2} className="detail" />;
+  }
+
+  const reload = () => { loaded.reload(); offers.reload(); };
+  const chat = async () => {
+    setBusy('chat');
+    try {
+      const { data } = await api.post('/api/chat', { otherUserId: ad.farmerId?._id, adId: ad._id });
+      navigate(`/chat/${data.data._id}`);
+    } catch (err) {
+      toast(errorMessage(err, 'Could not open the chat. Try again.'), 'bad');
+      setBusy('');
+    }
+  };
+  const setActive = async (isActive: boolean) => {
+    setBusy('active');
+    try {
+      await api.patch(`/api/ads/${ad._id}`, { isActive });
+      toast(isActive ? 'Listing is open again' : 'Listing closed. Buyers no longer see it.');
+      reload();
+    } catch (err) {
+      toast(errorMessage(err, 'Could not change the listing. Try again.'), 'bad');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const status = adStatus(ad);
+  const myOpenOffer = buyer && offers.data?.some((o) => ['pending', 'countered'].includes(o.status));
+  // This endpoint knows the listing already, so it does not repeat it inside each offer.
+  const listed = offers.data?.map((o) => ({ ...o, adId: ad }));
+  return (
+    <>
+      <Link className="back" to="/market" viewTransition><ArrowLeft size={18} aria-hidden="true" />{user?.role === 'farmer' ? 'My crops' : 'All listings'}</Link>
+      <div className="detail">
+        <div>
+          <div className="detail-picture" style={{ viewTransitionName: 'crop-picture' }}>
+            <CropPicture eager ad={{ cropName: ad.cropName, images: ad.images.slice(photo) }} />
+          </div>
+          {ad.images.length > 1 && (
+            <div className="thumbs">
+              {ad.images.map((src, i) => (
+                <button key={src} type="button" aria-label={`Photo ${i + 1}`} aria-pressed={i === photo} onClick={() => setPhoto(i)}><img src={photoUrl(src)} alt="" /></button>
+              ))}
+            </div>
+          )}
+          <h2 className="sub">About this crop</h2>
+          <p className="prose">{ad.description}</p>
+          <dl className="facts">
+            <div><dt>Harvest</dt><dd>{date(ad.harvestTime)}</dd></div>
+            <div><dt>Farm</dt><dd>{ad.farmLocation.village}, {ad.farmLocation.district}, {ad.farmLocation.state}</dd></div>
+            <div><dt>Farmer</dt><dd>{ad.farmerId?.name || 'Closed account'}</dd></div>
+            {ad.isVerified && <div><dt>Checked by</dt><dd>{ad.verifiedBy?.name || 'A representative'}</dd></div>}
+          </dl>
+        </div>
+
+        <aside>
+          <div className="panel buy">
+            <h1>{ad.cropName}{ad.isVerified && <BadgeCheck size={24} aria-label="Verified" />}</h1>
+            <p className="big-price">{money(ad.pricePerKg)}<small>/kg</small></p>
+            <p>{kg(ad.availableQuantity)} of {kg(ad.quantity)} left</p>
+            <div className="meter" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, ad.availableQuantity / Math.max(ad.quantity, 1))})` }} /></div>
+            {!buyer && <Badge status={status} />}
+            {ad.rejectionReason && <ErrorNote>{ad.rejectionReason}</ErrorNote>}
+            {ad.market !== undefined && <PriceRange ad={ad} />}
+          </div>
+
+          {buyer && (
+            <div className="panel">
+              {!myOpenOffer && ad.availableQuantity > 0 && offers.data && <OfferForm ad={ad} onSent={reload} />}
+              {myOpenOffer && <p>You have an open offer on this crop.</p>}
+              {ad.availableQuantity <= 0 && <p>This crop is sold out.</p>}
+              <Button look="plain" busy={busy === 'chat'} onClick={chat}><MessageCircle size={18} aria-hidden="true" />Chat with the farmer</Button>
+            </div>
+          )}
+          {isOwner && (
+            <div className="panel row">
+              <Button look="plain" onClick={() => setEditing(true)}>Edit</Button>
+              <Button look="quiet" busy={busy === 'active'} onClick={() => setActive(!ad.isActive)}>{ad.isActive ? 'Close listing' : 'Open again'}</Button>
+            </div>
+          )}
+          {user?.role === 'representative' && (
+            <div className="panel">
+              {status === 'waiting' && <ReviewBox ad={ad} onDone={loaded.reload} />}
+              <Button look={status === 'waiting' ? 'quiet' : 'plain'} busy={busy === 'chat'} onClick={chat}><MessageCircle size={18} aria-hidden="true" />Chat with the farmer</Button>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {listed && listed.length > 0 && (
+        <section className="detail-offers">
+          <h2 className="sub">{isOwner ? 'Offers on this crop' : 'Your offers'}</h2>
+          <div className="stack-list">{listed.map((o) => <OfferCard key={o._id} offer={o} showCrop={false} onChange={reload} />)}</div>
+        </section>
+      )}
+      {editing && <EditDialog ad={ad} onClose={() => setEditing(false)} onSaved={reload} />}
+    </>
+  );
+}

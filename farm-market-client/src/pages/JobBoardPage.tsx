@@ -1,199 +1,137 @@
-import { useEffect, useState } from 'react';
-import api, { errorMessage } from '../services/api';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Badge, Button, Dialog, Empty, ErrorNote, Field, PageHead, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { ago } from '../lib/format';
+import { toast } from '../lib/toast';
+import { useApi } from '../lib/useApi';
+import api, { errorMessage } from '../services/api';
+import type { Application, Job } from '../types';
 
-type Job = {
-  _id: string;
-  title: string;
-  companyName: string;
-  description: string;
-  salary: string;
-  createdBy?: { name: string };
-  createdAt: string;
-};
+type Mine = { _id: string; status: Application['status']; jobId: { _id: string } | null };
 
-type Application = {
-  jobId: string | { _id: string };
-  status: string;
-};
-
-function JobBoardPage() {
-  const { user } = useAuth();
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [myApplications, setMyApplications] = useState<Application[]>([]);
-  const [loading, setLoading] = useState(true);
+function PostJob({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const [error, setError] = useState('');
-  const [applyingId, setApplyingId] = useState('');
-  const [feedback, setFeedback] = useState<Record<string, string>>({});
-
-  // Rep: post job form
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', companyName: '', description: '', salary: '' });
-  const [posting, setPosting] = useState(false);
-  const [postError, setPostError] = useState('');
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const [jobsRes, appsRes] = await Promise.all([
-          api.get('/api/jobs'),
-          api.get('/api/jobs/my-applications'),
-        ]);
-        setJobs(jobsRes.data?.data || []);
-        setMyApplications(appsRes.data?.data || []);
-      } catch (err) {
-        setError(errorMessage(err, 'Could not load the job board'));
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
-
-  const hasApplied = (jobId: string) =>
-    myApplications.some((a) => a.jobId && (typeof a.jobId === 'string' ? a.jobId : a.jobId._id) === jobId);
-
-  const onApply = async (jobId: string) => {
-    setApplyingId(jobId);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
     try {
-      await api.post(`/api/jobs/${jobId}/apply`);
-      setMyApplications((prev) => [...prev, { jobId, status: 'applied' }]);
-      setFeedback((prev) => ({ ...prev, [jobId]: 'Application submitted!' }));
+      await api.post('/api/jobs', body);
+      toast('Job posted');
+      onPosted();
+      onClose();
     } catch (err) {
-      setFeedback((prev) => ({ ...prev, [jobId]: errorMessage(err, 'Failed to apply') }));
-    } finally {
-      setApplyingId('');
+      setError(errorMessage(err, 'Could not post the job. Try again.'));
+      setBusy(false);
     }
   };
+  return (
+    <Dialog title="Post a job" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <Field label="Job title" name="title" maxLength={120} required />
+        <div className="form-row">
+          <Field label="Company" name="companyName" maxLength={120} required />
+          <Field label="Pay" name="salary" maxLength={80} placeholder="₹25,000 a month" required />
+        </div>
+        <div className="field">
+          <label htmlFor="job-description">Description</label>
+          <textarea id="job-description" name="description" rows={5} maxLength={3000} required />
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" busy={busy}>Post job</Button>
+      </form>
+    </Dialog>
+  );
+}
 
-  const onPostJob = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPostError('');
-    if (!form.title || !form.companyName || !form.description || !form.salary) {
-      setPostError('All fields are required'); return;
-    }
-    setPosting(true);
+function Applicants({ job, onClose }: { job: Job; onClose: () => void }) {
+  const { data, error, reload } = useApi<Application[]>(`/api/jobs/${job._id}/applications`, 'job');
+  const [busy, setBusy] = useState('');
+  const mark = async (id: string, status: string) => {
+    setBusy(id);
     try {
-      const res = await api.post('/api/jobs', form);
-      setJobs((prev) => [res.data.data, ...prev]);
-      setForm({ title: '', companyName: '', description: '', salary: '' });
-      setShowForm(false);
+      await api.put(`/api/jobs/applications/${id}`, { status });
+      reload();
     } catch (err) {
-      setPostError(errorMessage(err, 'Failed to post job'));
+      toast(errorMessage(err, 'Could not save. Try again.'), 'bad');
     } finally {
-      setPosting(false);
+      setBusy('');
+    }
+  };
+  return (
+    <Dialog title={`Applicants for ${job.title}`} onClose={onClose}>
+      <ErrorNote onRetry={reload}>{error}</ErrorNote>
+      {!data && !error && <Skeletons count={2} className="message-skeleton" />}
+      {data?.length === 0 && <p className="muted">Nobody has applied yet.</p>}
+      <ul className="applicants">
+        {data?.map((a) => (
+          <li key={a._id}>
+            <div><b>{a.applicantId?.name || 'Closed account'}</b><small>{[a.applicantId?.role, a.applicantId?.contactNumber, a.applicantId?.email].filter(Boolean).join(', ')}</small></div>
+            <label><span className="sr-only">Status of {a.applicantId?.name}</span>
+              <select value={a.status} disabled={busy === a._id} onChange={(e) => mark(a._id, e.target.value)}>
+                <option value="applied" disabled>New</option><option value="reviewed">Reviewed</option><option value="accepted">Accepted</option><option value="rejected">Declined</option>
+              </select>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
+}
+
+export default function JobBoardPage() {
+  const { user } = useAuth();
+  const jobs = useApi<Job[]>('/api/jobs');
+  const mine = useApi<Mine[]>('/api/jobs/my-applications', 'job');
+  const [posting, setPosting] = useState(false);
+  const [open, setOpen] = useState<Job | null>(null);
+  const [applying, setApplying] = useState('');
+  const rep = user?.role === 'representative';
+
+  const apply = async (job: Job) => {
+    setApplying(job._id);
+    try {
+      await api.post(`/api/jobs/${job._id}/apply`);
+      toast(`Applied for ${job.title}`);
+    } catch (err) {
+      toast(errorMessage(err, 'Could not apply. Try again.'), 'bad');
+    } finally {
+      mine.reload();
+      setApplying('');
     }
   };
 
   return (
-    <div className="page-section">
-      <div className="page-header">
-        <h2>Job Board</h2>
-        {user?.role === 'representative' && (
-          <button
-            className="primary-btn"
-            type="button"
-            onClick={() => setShowForm((v) => !v)}
-            style={{ width: 'auto', padding: '10px 22px' }}
-          >
-            {showForm ? 'Cancel' : 'Post a Job'}
-          </button>
-        )}
-      </div>
-
-      {/* Post Job Form (rep only) */}
-      {showForm && user?.role === 'representative' && (
-        <form onSubmit={onPostJob} style={{ background: 'var(--surface)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: 28, marginBottom: 28, display: 'grid', gap: 14 }}>
-          <h3 style={{ margin: 0, fontSize: 18 }}>Post a New Job</h3>
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label">Job Title</label>
-              <input className="form-input" placeholder="e.g. Field Agronomist" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Company Name</label>
-              <input className="form-input" placeholder="e.g. AgriCorp India" value={form.companyName} onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))} />
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Salary</label>
-            <input className="form-input" placeholder="e.g. Rs. 25,000/month" value={form.salary} onChange={(e) => setForm((f) => ({ ...f, salary: e.target.value }))} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Description</label>
-            <textarea className="form-input" placeholder="Job responsibilities, requirements, location..." value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
-          </div>
-          {postError && <p className="form-error">{postError}</p>}
-          <button className="primary-btn" type="submit" disabled={posting} style={{ width: 'auto', padding: '11px 28px' }}>
-            {posting ? <><span className="spinner" style={{ borderTopColor: '#fff' }} /> Posting...</> : 'Post Job'}
-          </button>
-        </form>
-      )}
-
-      {loading && <p className="home-state loading"><span className="spinner" /> Loading jobs...</p>}
-      {error && <p className="home-state error">{error}</p>}
-
-      {!loading && !error && jobs.length === 0 && (
-        <div className="home-state">
-          <div className="empty-state">
-            <p className="empty-state-title">No jobs posted yet</p>
-            <p className="empty-state-desc">
-              {user?.role === 'representative'
-                ? 'Be the first to post a job for farmers and buyers.'
-                : 'Check back later for job opportunities.'}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {!loading && jobs.length > 0 && (
-        <div className="jobs-grid">
-          {jobs.map((job) => {
-            const applied = hasApplied(job._id);
-            return (
-              <div key={job._id} className="job-card">
-                <h3>{job.title}</h3>
-                <p className="job-company">{job.companyName}</p>
-                <p className="job-salary">{job.salary}</p>
-                <p className="job-desc">{job.description}</p>
-                {job.createdBy && (
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Posted by {job.createdBy.name}</p>
-                )}
-
-                {user?.role !== 'representative' && (
-                  <>
-                    {applied ? (
-                      <span className="applied-badge">Applied</span>
-                    ) : (
-                      <button
-                        className="primary-btn"
-                        type="button"
-                        onClick={() => onApply(job._id)}
-                        disabled={applyingId === job._id}
-                        style={{ padding: '10px 20px' }}
-                      >
-                        {applyingId === job._id
-                          ? <><span className="spinner" style={{ borderTopColor: '#fff' }} /> Applying...</>
-                          : 'Apply Now'
-                        }
-                      </button>
-                    )}
-                    {feedback[job._id] && (
-                      <p style={{ fontSize: 13, color: applied ? 'var(--success)' : 'var(--danger)', marginTop: 4 }}>
-                        {feedback[job._id]}
-                      </p>
-                    )}
-                  </>
-                )}
+    <>
+      <PageHead title="Jobs" action={rep && <Button onClick={() => setPosting(true)}>Post a job</Button>}>Field work, storage and harvest jobs around the farms.</PageHead>
+      <ErrorNote onRetry={jobs.reload}>{jobs.error}</ErrorNote>
+      {!jobs.data && !jobs.error && <Skeletons className="stack-list" />}
+      {jobs.data?.length === 0 && <Empty title="No jobs right now">{rep ? 'Post one and farmers and buyers can apply.' : 'New jobs show up here.'}</Empty>}
+      <ul className="jobs">
+        {jobs.data?.map((job) => {
+          const application = mine.data?.find((a) => a.jobId?._id === job._id);
+          return (
+            <li key={job._id}>
+              <div>
+                <h2>{job.title}</h2>
+                <p className="muted">{job.companyName}, posted {ago(job.createdAt)}</p>
+                <p>{job.description}</p>
               </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+              <div className="job-end">
+                <b>{job.salary}</b>
+                {!rep && (application
+                  ? <Badge status={application.status}>{({ applied: 'Applied', reviewed: 'Being reviewed', accepted: 'Accepted', rejected: 'Declined' })[application.status]}</Badge>
+                  : <Button small busy={applying === job._id} onClick={() => apply(job)}>Apply</Button>)}
+                {rep && job.createdBy?._id === user?._id && <Button small look="plain" onClick={() => setOpen(job)}>Applicants</Button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {posting && <PostJob onClose={() => setPosting(false)} onPosted={jobs.reload} />}
+      {open && <Applicants job={open} onClose={() => setOpen(null)} />}
+    </>
   );
 }
-
-export default JobBoardPage;

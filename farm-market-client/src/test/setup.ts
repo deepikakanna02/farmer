@@ -7,4 +7,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-Element.prototype.scrollIntoView = () => {};
+// jsdom has no layout, canvas or dialogs.
+window.scrollTo = () => {};
+class Observer { observe() {} disconnect() {} unobserve() {} }
+Object.assign(window, { ResizeObserver: Observer, IntersectionObserver: Observer });
+HTMLCanvasElement.prototype.getContext = () => null;
+HTMLDialogElement.prototype.showModal ??= function showModal() { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close() { this.open = false; };

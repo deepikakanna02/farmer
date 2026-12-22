@@ -13,8 +13,8 @@ test('a page that needs a login sends you to it and back again', async () => {
   openApp('/my-offers');
   await userEvent.type(await screen.findByLabelText(/email/i), 'ravi@example.com');
   await userEvent.type(screen.getByLabelText(/^password/i), 'password123');
-  await userEvent.click(screen.getByRole('button', { name: /sign in|log in/i }));
-  expect(await screen.findByRole('heading', { name: /my sent offers|my offers/i })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: /^offers$/i })).toBeInTheDocument();
   // The token is kept on its own, not duplicated inside the saved user.
   expect(JSON.parse(localStorage.getItem('user')!)).toEqual(people.buyer);
 });
@@ -23,7 +23,7 @@ test('signing up logs you in straight away', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(reply({ ...people.farmer, token: 't' }));
   vi.spyOn(api, 'get').mockResolvedValue(reply([]));
   openApp('/register');
-  await userEvent.type(await screen.findByLabelText(/name/i), 'Asha');
+  await userEvent.type(await screen.findByLabelText(/full name/i), 'Asha');
   await userEvent.type(screen.getByLabelText(/email/i), 'asha@example.com');
   await userEvent.type(screen.getByLabelText(/^password/i), 'password123');
   await userEvent.click(screen.getByRole('radio', { name: /farmer/i }));
@@ -34,6 +34,7 @@ test('signing up logs you in straight away', async () => {
 
 test('the invite code field appears only for representatives', async () => {
   openApp('/register');
+  await screen.findByLabelText(/full name/i);
   expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole('radio', { name: /rep/i }));
   expect(screen.getByLabelText(/invite code/i)).toBeInTheDocument();
@@ -43,7 +44,7 @@ test('an expired session logs you out', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(reply([]));
   logInAs('buyer');
   openApp('/jobs');
-  await screen.findByRole('heading', { name: /job/i, level: 2 }).catch(() => screen.findByRole('heading', { name: /job/i, level: 1 }));
+  await screen.findByRole('heading', { name: 'Jobs' });
   act(() => { window.dispatchEvent(new Event(SESSION_EXPIRED)); });
   expect(await screen.findByLabelText(/^password/i)).toBeInTheDocument();
   expect(localStorage.getItem('token')).toBeNull();

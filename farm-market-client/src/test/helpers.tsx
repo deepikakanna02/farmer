@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import App from '../App';
 
@@ -17,9 +17,7 @@ export function logInAs(role: keyof typeof people) {
 /** Opens the whole app at a URL, so tests go through the real routes. */
 export const openApp = (path: string) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MemoryRouter>,
+    <AuthProvider>
+      <RouterProvider router={createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })} />
+    </AuthProvider>,
   );

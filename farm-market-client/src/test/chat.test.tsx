@@ -47,9 +47,9 @@ test('a sent message shows once, even when the socket also delivers it', async (
   vi.spyOn(api, 'post').mockResolvedValue(reply(sent));
   openApp('/chat/c1');
   await screen.findByText('Hello');
-  await userEvent.type(screen.getByLabelText(/message/i), 'I will take 200 kg{Enter}');
+  await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'I will take 200 kg{Enter}');
   await screen.findByText('I will take 200 kg');
   act(() => fake.fire('receiveMessage', sent));
   expect(screen.getAllByText('I will take 200 kg')).toHaveLength(1);
-  expect(screen.getByLabelText(/message/i)).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
 });

@@ -1,7 +1,7 @@
 const Job = require('../models/Job');
 const { as } = require('./helpers/api');
 
-const job = { title: 'Field agronomist', companyName: 'AgriCo', description: 'Soil tests', salary: 'Rs. 25,000 a month' };
+const job = { title: 'Field agronomist', companyName: 'AgriCo', description: 'Soil tests', salary: '₹25,000 a month' };
 
 test('a representative posts a job, a farmer applies, the representative decides', async () => {
     const [rep, farmer] = [await as('representative'), await as('farmer')];
