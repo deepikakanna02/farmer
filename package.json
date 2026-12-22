@@ -10,7 +10,8 @@
     "typecheck": "tsc -p jsconfig.json",
     "demo:reset": "node scripts/reset-demo.js",
     "loadtest": "node loadtest/chat.js",
-    "loadtest:search": "node loadtest/search.js"
+    "loadtest:search": "node loadtest/search.js",
+    "test:coverage": "jest --coverage"
   },
   "keywords": [],
   "author": "",
