@@ -1,8 +1,10 @@
 const Chat = require('../models/Chat');
+const Message = require('../models/Message');
 const User = require('../models/User');
 const Advertisement = require('../models/Advertisement');
 const { ApiError } = require('../utils/http');
 const { notifyMessage, userRoom } = require('./notificationService');
+const { messagesSent, messageDuration } = require('../utils/metrics');
 
 /** True when this person has the chat open somewhere, so a notification would only be noise. */
 const isReading = (io, userId, chatId) => {
@@ -40,7 +42,8 @@ const openChat = async (user, otherUserId, adId) => {
                 buyerId: idOf('buyer'),
                 representativeId: idOf('representative'),
                 adId: adId || null,
-                messages: [],
+                messagesMoved: true,
+                lastMessage: null,
                 updatedAt: new Date()
             }
         },
@@ -64,23 +67,41 @@ const sendMessage = async (io, user, chatId, rawText) => {
     if (!text) throw new ApiError(400, 'Write a message first');
     if (text.length > MAX_MESSAGE_LENGTH) throw new ApiError(400, `Messages can be up to ${MAX_MESSAGE_LENGTH} characters`);
 
-    const chat = await chatFor(user, chatId);
-    chat.messages.push({ senderId: user._id, text });
-    chat.updatedAt = new Date();
-    await chat.save();
+    const done = messageDuration.startTimer();
+    const chat = await chatFor(user, chatId, 'participants');
+    const saved = await Message.create({ chatId: chat._id, senderId: user._id, text });
+    const { _id, timestamp } = saved;
+    // Two messages can finish out of order. The filter keeps the newer one as the last.
+    await Chat.updateOne(
+        { _id: chat._id, $or: [{ lastMessage: null }, { 'lastMessage.timestamp': { $lte: timestamp } }] },
+        { lastMessage: { _id, senderId: user._id, text, timestamp }, updatedAt: timestamp }
+    );
 
-    const saved = chat.messages[chat.messages.length - 1];
     const message = {
-        _id: String(saved._id),
+        _id: String(_id),
         conversationId: String(chat._id),
         senderId: { _id: String(user._id), name: user.name, role: user.role },
-        text: saved.text,
-        timestamp: saved.timestamp
+        text,
+        timestamp
     };
     io?.to(String(chat._id)).emit('receiveMessage', message);
+    messagesSent.inc();
+    done();
     const away = chat.participants.filter((id) => !id.equals(user._id) && !isReading(io, id, chat._id));
     await Promise.all(away.map((id) => notifyMessage(io, id, chat._id, user.name)));
     return message;
 };
 
-module.exports = { openChat, chatFor, sendMessage, chatKey, MAX_MESSAGE_LENGTH };
+const PAGE = 50;
+
+/** One page of a chat, oldest first. `before` is the id of the oldest message the reader already has. */
+const messagesOf = async (chatId, before) => {
+    const found = await Message.find({ chatId, ...(before && { _id: { $lt: before } }) })
+        .sort({ _id: -1 })
+        .limit(PAGE + 1)
+        .populate('senderId', 'name role')
+        .lean();
+    return { messages: found.slice(0, PAGE).reverse(), hasMore: found.length > PAGE };
+};
+
+module.exports = { openChat, chatFor, messagesOf, sendMessage, chatKey, MAX_MESSAGE_LENGTH };

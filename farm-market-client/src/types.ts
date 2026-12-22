@@ -60,7 +60,8 @@ export type Stats = {
 };
 
 export type Message = { _id: string; senderId: Person | null; text: string; timestamp: string };
-export type Chat = { _id: string; participants: Person[]; adId: { _id: string; cropName: string } | null; messages: Message[]; updatedAt: string };
+export type Chat = { _id: string; participants: Person[]; adId: { _id: string; cropName: string } | null; lastMessage: Pick<Message, 'text'> | null; updatedAt: string };
+export type ChatPage = Chat & { messages: Message[]; hasMore: boolean };
 
 export type Job = { _id: string; title: string; companyName: string; description: string; salary: string; createdBy: Person | null; createdAt: string };
 export type Application = { _id: string; status: 'applied' | 'reviewed' | 'accepted' | 'rejected'; applicantId: Person | null; createdAt: string };

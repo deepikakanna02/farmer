@@ -32,7 +32,7 @@ const toResponse = (err) => {
 const errorHandler = (err, req, res, next) => {
     const known = toResponse(err);
     if (known) return res.status(known[0]).json({ success: false, message: known[1], data: null });
-    console.error(err);
+    console.error(`Request ${req.id} failed:`, err);
     return res.status(500).json({ success: false, message: 'Something went wrong on our side', data: null });
 };
 

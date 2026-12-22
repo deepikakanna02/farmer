@@ -13,7 +13,11 @@ const chatSchema = new mongoose.Schema({
     buyerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     representativeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // optional
     adId: { type: mongoose.Schema.Types.ObjectId, ref: 'Advertisement' },
-    messages: [messageSchema],
+    // For the chat list, so it does not have to read any messages.
+    lastMessage: { type: messageSchema, default: null },
+    // Messages now have their own collection. Chats from before that keep their copy here, and it is never loaded.
+    messages: { type: [messageSchema], select: false, default: undefined },
+    messagesMoved: { type: Boolean, default: true, select: false },
     updatedAt: { type: Date, default: Date.now }
 });
 

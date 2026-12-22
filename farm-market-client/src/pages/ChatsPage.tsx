@@ -14,7 +14,7 @@ export default function ChatsPage() {
   const onMessage = useCallback((chatId: string, message: Message) => {
     setData((chats) => {
       const chat = chats.find((c) => c._id === chatId);
-      return chat ? [{ ...chat, messages: [message], updatedAt: message.timestamp }, ...chats.filter((c) => c !== chat)] : chats;
+      return chat ? [{ ...chat, lastMessage: message, updatedAt: message.timestamp }, ...chats.filter((c) => c !== chat)] : chats;
     });
   }, [setData]);
 
@@ -28,13 +28,12 @@ export default function ChatsPage() {
         <ul>
           {data?.map((c) => {
             const other = c.participants.find((p) => p._id !== user?._id);
-            const last = c.messages.at(-1);
             return (
               <li key={c._id}>
                 <NavLink to={`/chat/${c._id}`}>
                   <span><b>{other?.name || 'Closed account'}</b><small>{ago(c.updatedAt)}</small></span>
                   {c.adId && <span className="about">{c.adId.cropName}</span>}
-                  <span className="last">{last ? last.text : 'No messages yet'}</span>
+                  <span className="last">{c.lastMessage?.text || 'No messages yet'}</span>
                 </NavLink>
               </li>
             );

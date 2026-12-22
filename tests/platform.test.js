@@ -14,6 +14,28 @@ test('unknown routes are 404 and broken JSON is 400', async () => {
     expect(res.body.message).toMatch(/not valid JSON/);
 });
 
+test('every answer has a request id', async () => {
+    const ids = await Promise.all([1, 2].map(async () => (await request(app).get('/api/health')).headers['x-request-id']));
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[0]).not.toBe(ids[1]);
+});
+
+test('metrics need their own token and group requests by route', async () => {
+    const get = (token) => request(app).get('/metrics').set('Authorization', `Bearer ${token}`);
+    expect((await get('anything')).status).toBe(404);
+    process.env.METRICS_TOKEN = 'secret-for-metrics';
+    try {
+        expect((await get('wrong')).status).toBe(404);
+        await request(app).get('/api/images/64b000000000000000000000');
+        const res = await get('secret-for-metrics');
+        expect(res.status).toBe(200);
+        expect(res.text).toMatch(/http_request_duration_seconds_count\{method="GET",route="\/api\/images\/:id",status="404"\} 1/);
+        expect(res.text).toContain('chat_connections 0');
+    } finally {
+        delete process.env.METRICS_TOKEN;
+    }
+});
+
 test('only our own site may call the API from a browser', async () => {
     const allowed = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
     const other = await request(app).get('/api/health').set('Origin', 'https://evil.example');

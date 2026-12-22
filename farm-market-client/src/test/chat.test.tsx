@@ -26,8 +26,11 @@ const message = (id: string, text: string, sender: { _id: string; name: string; 
 
 beforeEach(() => {
   logInAs('buyer');
-  const chat = { _id: 'c1', participants: [people.buyer, people.farmer], adId: null, messages: [message('m1', 'Hello', people.farmer)] };
-  vi.spyOn(api, 'get').mockImplementation(async (url) => reply(url.includes('/chat/c1') ? chat : []));
+  const chat = { _id: 'c1', participants: [people.buyer, people.farmer], adId: null, messages: [message('m1', 'Hello', people.farmer)], hasMore: true };
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/chat/c1/messages?before=m1') return reply({ messages: [message('m0', 'Good morning', people.farmer)], hasMore: false });
+    return reply(url === '/api/chat/c1' ? chat : []);
+  });
 });
 
 test('messages from the other person appear without a reload, once each', async () => {
@@ -52,4 +55,11 @@ test('a sent message shows once, even when the socket also delivers it', async (
   act(() => fake.fire('receiveMessage', sent));
   expect(screen.getAllByText('I will take 200 kg')).toHaveLength(1);
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+});
+
+test('older messages load on request, above the others', async () => {
+  openApp('/chat/c1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Older messages' }));
+  expect((await screen.findByText('Good morning')).compareDocumentPosition(screen.getByText('Hello'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.queryByRole('button', { name: 'Older messages' })).not.toBeInTheDocument();
 });

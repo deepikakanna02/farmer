@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, SendHorizontal } from 'lucide-react';
@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { date, time } from '../lib/format';
 import { ask, getSocket } from '../lib/socket';
 import api, { errorMessage } from '../services/api';
-import type { Chat, Message } from '../types';
+import type { Chat, ChatPage, Message } from '../types';
 import { Button, ErrorNote, Skeletons } from './ui';
 
 const addOnce = (list: Message[], m: Message) => (list.some((x) => x._id === m._id) ? list : [...list, m]);
@@ -15,10 +15,14 @@ export default function Conversation({ id, onMessage }: { id: string; onMessage:
   const { user } = useAuth();
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
+  // Distance from the bottom that must stay the same after older messages are added on top.
+  const keep = useRef<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -26,10 +30,11 @@ export default function Conversation({ id, onMessage }: { id: string; onMessage:
     const socket = getSocket();
     const load = async () => {
       try {
-        const { data } = await api.get(`/api/chat/${id}`);
+        const { data } = await api.get<{ data: ChatPage }>(`/api/chat/${id}`);
         if (!active) return;
         setChat(data.data);
         setMessages(data.data.messages);
+        setHasMore(data.data.hasMore);
         setError('');
       } catch (err) {
         if (active) setError(errorMessage(err, 'Could not load this chat. Try again.'));
@@ -59,10 +64,26 @@ export default function Conversation({ id, onMessage }: { id: string; onMessage:
   }, [id, onMessage]);
 
   // Scroll the message list only. scrollIntoView would move the whole page as well.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el) el.scrollTop = el.scrollHeight - (keep.current ?? 0);
+    keep.current = null;
   }, [messages]);
+
+  const loadOlder = async () => {
+    const el = scroller.current;
+    setLoadingOlder(true);
+    try {
+      const { data } = await api.get<{ data: Pick<ChatPage, 'messages' | 'hasMore'> }>(`/api/chat/${id}/messages?before=${messages[0]._id}`);
+      if (el) keep.current = el.scrollHeight - el.scrollTop;
+      setMessages((prev) => [...data.data.messages, ...prev]);
+      setHasMore(data.data.hasMore);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load older messages. Try again.'));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const onSend = async (e: FormEvent) => {
     e.preventDefault();
@@ -95,6 +116,7 @@ export default function Conversation({ id, onMessage }: { id: string; onMessage:
       <ErrorNote>{error}</ErrorNote>
       <div className="messages" ref={scroller} role="log" aria-label="Messages" tabIndex={0}>
         {!chat && !error && <Skeletons className="message-skeleton" />}
+        {hasMore && <Button className="older" small look="plain" busy={loadingOlder} onClick={loadOlder}>Older messages</Button>}
         {chat && messages.length === 0 && <p className="muted">No messages yet. Say what you need and when.</p>}
         {messages.map((m, i) => {
           const mine = m.senderId?._id === user?._id;

@@ -34,11 +34,15 @@ adSchema.pre('save', function setSearchFields() {
     this.crop = words(this.cropName).join(' ');
 });
 
-adSchema.index({ isVerified: 1, isActive: 1, createdAt: -1 });
+// Each sort order of the market page. They end in _id because the sort does; without it MongoDB sorts every match itself.
+adSchema.index({ isVerified: 1, isActive: 1, createdAt: -1, _id: -1 });
+adSchema.index({ isVerified: 1, isActive: 1, harvestTime: 1, _id: 1 });
+// Counts what is on sale from the index alone, without opening every listing.
+adSchema.index({ isVerified: 1, isActive: 1, availableQuantity: 1 });
 adSchema.index({ isVerified: 1, isActive: 1, keywords: 1 });
-adSchema.index({ isVerified: 1, isActive: 1, pricePerKg: 1 });
+adSchema.index({ isVerified: 1, isActive: 1, pricePerKg: 1, _id: 1 });
 adSchema.index({ crop: 1, isVerified: 1 });
-adSchema.index({ farmerId: 1, createdAt: -1 });
+adSchema.index({ farmerId: 1, createdAt: -1, _id: -1 });
 
 module.exports = mongoose.model('Advertisement', adSchema);
 module.exports.words = words;
