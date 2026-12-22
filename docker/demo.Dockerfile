@@ -15,7 +15,7 @@ COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN mkdir -p /tmp/db && chown mongodb:mongodb /tmp/db
+RUN mkdir -p /var/lib/farm-demo && chown mongodb:mongodb /var/lib/farm-demo
 USER mongodb
 EXPOSE 5000
 ENTRYPOINT []
