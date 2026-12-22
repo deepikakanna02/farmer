@@ -73,6 +73,8 @@
 .shelf-text b { font-weight: 600; }
 .shelf button:focus-visible img + img, .shelf [aria-busy] img + img { opacity: 1; transform: none; }
 .shelf button:focus-visible i, .shelf [aria-busy] i { opacity: 1; transform: none; }
+/* Without a pointer the second picture is never seen, and a hidden lazy picture is never downloaded. */
+@media (hover: none) { .shelf-picture img + img { display: none; } }
 @media (hover: hover) { .shelf li button:hover img + img { opacity: 1; transform: none; } .shelf li button:hover i { opacity: 1; transform: none; } }
 .shelf-nav { display: flex; justify-content: center; gap: 12px; margin-top: 26px; }
 .shelf-nav button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: none; font-weight: 600; transition: opacity 160ms; }
@@ -123,7 +125,7 @@
 .stall > :not(.stall-photo) { position: relative; z-index: 1; }
 .stall h2 { font-size: clamp(2.6rem, 7.4vw, 7rem); }
 .stall-names { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 30px; margin-top: auto; }
-.stall-names button { padding: 6px 0; border: 0; background: none; color: #fff; font-family: var(--display); font-size: clamp(1.6rem, 3.6vw, 3.2rem); line-height: 1.1; opacity: 0.72; transition: opacity 200ms; }
+.stall-names button { padding: 6px 0; border: 0; background: none; color: #fff; font-family: var(--display); font-size: clamp(1.6rem, 3.6vw, 3.2rem); line-height: 1.1; text-shadow: 0 1px 18px rgb(12 8 4 / 85%); opacity: 0.88; transition: opacity 200ms; }
 .stall-names button[aria-pressed='true'] { opacity: 1; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 8px; }
 .stall-names :focus-visible { outline-color: #fff; }
 .stall-text { min-height: 7em; margin-top: 18px; }

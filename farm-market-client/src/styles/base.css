@@ -87,6 +87,7 @@ main:focus { outline: none; }
 .crop-tile { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 .crop-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 320ms, transform 900ms var(--ease); }
 .crop-tile img + .crop-picture { opacity: 0; transform: scale(1.14); }
+@media (hover: none) { .crop-tile img + .crop-picture { display: none; } }
 
 /* The shadow is its own layer, so moving it never repaints the card. */
 .lift { position: relative; }

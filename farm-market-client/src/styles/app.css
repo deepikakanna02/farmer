@@ -286,6 +286,7 @@ main#main:has(.chats) { padding-bottom: 10px; }
 @media (max-width: 900px) {
   .home-grid, .detail, .create { grid-template-columns: minmax(0, 1fr); }
   .detail aside, .create aside { position: static; margin-top: 0; }
+  .band[data-crop='crate'] .turning { right: -14%; }
   .crop-stage { --h: 56svh; }
   .crop-stage h1, .crop-stage-foot { max-width: none; }
   .crop-stage h1 { font-size: clamp(2.6rem, 112vw / var(--n), 9rem); }
@@ -353,8 +354,7 @@ main#main:has(.chats) { padding-bottom: 10px; }
 /* Things rise into place as they are scrolled in. Position only, so nothing is ever invisible. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .listing, .offer, .order, .jobs li, .home-grid .panel, .figures > div { animation: come-up linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
-    .listing:nth-child(even) { animation-range: entry 0% entry 130%; }
+    .listing, .offer, .order, .jobs li, .home-grid .panel, .figures > div { animation: come-up linear both; animation-timeline: view(); animation-range: entry 0px entry 260px; }
     .crop-stage[data-crop='other'] .crop-picture { animation: drift linear both; animation-timeline: scroll(); animation-range: 0 90svh; }
   }
 }

@@ -106,3 +106,16 @@ test('a listing sent back tells the farmer why', async ({ browser }) => {
   await page.getByRole('link', { name: /Pomegranate/ }).click();
   await expect(page.getByRole('alert')).toContainText('harvest grade');
 });
+
+test('a listing clicked straight after typing opens, and the search does not pull it back', async ({ browser }) => {
+  const { page } = await openAs(browser, 'Buyer');
+  // A slow connection: the page to open arrives after the search would have fired.
+  await page.route(/AdDetailsPage/, async (route) => { await new Promise((done) => { setTimeout(done, 800); }); await route.continue(); });
+  await go(page, 'Market');
+  const card = page.locator('.listing a').first();
+  await card.waitFor();
+  await page.getByPlaceholder('Crop or place').fill('Tomato');
+  await card.dispatchEvent('click');
+  await expect(page.getByRole('heading', { name: 'Make an offer' }).or(page.getByText('You have an open offer on this crop.'))).toBeVisible();
+  await expect(page).toHaveURL(/\/ads\//);
+});

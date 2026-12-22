@@ -57,7 +57,9 @@ export default function MarketPage() {
   const search = (value: string) => {
     setQ(value);
     clearTimeout(typing.current);
-    typing.current = setTimeout(() => set('q', value.trim()), 250);
+    const here = window.location.pathname;
+    // A listing opened while this waits has already changed the address. Searching then would undo the click.
+    typing.current = setTimeout(() => { if (window.location.pathname === here) set('q', value.trim()); }, 250);
   };
   const clear = () => { setQ(''); setParams({}); };
 

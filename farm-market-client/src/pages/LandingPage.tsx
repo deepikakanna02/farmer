@@ -152,11 +152,26 @@ export default function LandingPage() {
   useEffect(() => {
     if (reducedMotion()) return undefined;
     let active = true;
-    // After the first screen has been painted, so the text and the picture come first.
-    const start = () => void import('../lib/landingMotion').then((m) => { if (active && root.current) motion.current = m.startMotion(root.current, starId.current); });
-    const idle = 'requestIdleCallback' in window;
-    const id = idle ? requestIdleCallback(start, { timeout: 1500 }) : window.setTimeout(start, 300);
-    return () => { active = false; if (idle) cancelIdleCallback(id); else clearTimeout(id); motion.current?.stop(); motion.current = undefined; };
+    // At the first sign of a visitor, or shortly after the page has loaded, so the text and the picture come first.
+    let asked = false;
+    const signs = ['pointermove', 'touchstart', 'wheel', 'keydown', 'scroll'];
+    const start = () => {
+      if (asked) return;
+      asked = true;
+      void import('../lib/landingMotion').then((m) => { if (active && root.current) motion.current = m.startMotion(root.current, starId.current); });
+    };
+    const soon = () => { timer = window.setTimeout(start, 600); };
+    let timer = 0;
+    signs.forEach((sign) => window.addEventListener(sign, start, { once: true, passive: true }));
+    if (document.readyState === 'complete') soon(); else window.addEventListener('load', soon, { once: true });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener('load', soon);
+      signs.forEach((sign) => window.removeEventListener(sign, start));
+      motion.current?.stop();
+      motion.current = undefined;
+    };
   }, []);
 
   const pick = (s: (typeof STARS)[number]) => { setStar(s); starId.current = s.id; motion.current?.show(s.id); };
