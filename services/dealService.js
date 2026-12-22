@@ -4,7 +4,7 @@ const Order = require('../models/Order');
 const { ApiError } = require('../utils/http');
 const { notify } = require('./notificationService');
 
-const money = (n) => `Rs. ${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const money = (n) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const terms = (o) => `${o.quantity} kg at ${money(o.offerPrice)}/kg`;
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 

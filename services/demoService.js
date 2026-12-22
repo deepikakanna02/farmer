@@ -85,7 +85,10 @@ const resetDemo = async (now = Date.now()) => {
 
     const ads = await Promise.all(LISTINGS.map(([seller, cropName, quantity, pricePerKg, village, district, state, status, description], i) =>
         Advertisement.create({
-            cropName, quantity, pricePerKg, description,
+            cropName, pricePerKg, description,
+            // What is left plus what the past orders below already sold.
+            quantity: quantity + PAST_ORDERS.reduce((kg, order) => kg + (order[0] === i ? order[2] : 0), 0),
+            availableQuantity: quantity,
             farmLocation: { village, district, state },
             harvestTime: new Date(now + (3 + i * 2) * DAY),
             farmerId: PEOPLE[seller]._id,
@@ -137,19 +140,19 @@ const resetDemo = async (now = Date.now()) => {
     ]);
 
     const jobs = await Job.create([
-        { title: 'Field verification officer', companyName: 'Farm Trade', salary: 'Rs. 28,000 a month', description: 'Visit farms around Pune and Nashik, check crops against their listings and take photos. Two-wheeler needed.', createdBy: PEOPLE.representative._id, createdAt: ago(4) },
-        { title: 'Cold storage supervisor', companyName: 'Sahyadri Cold Chain', salary: 'Rs. 32,000 a month', description: 'Run the night shift at a 500-tonne store in Nashik. Experience with temperature logs is useful.', createdBy: PEOPLE.representative._id, createdAt: ago(9) },
-        { title: 'Harvest crew lead', companyName: 'Devgad Growers', salary: 'Rs. 900 a day', description: 'Lead a crew of twelve through the mango harvest, April to June. Food and stay included.', createdBy: PEOPLE.representative._id, createdAt: ago(15) }
+        { title: 'Field verification officer', companyName: 'Farm Trade', salary: '₹28,000 a month', description: 'Visit farms around Pune and Nashik, check crops against their listings and take photos. Two-wheeler needed.', createdBy: PEOPLE.representative._id, createdAt: ago(4) },
+        { title: 'Cold storage supervisor', companyName: 'Sahyadri Cold Chain', salary: '₹32,000 a month', description: 'Run the night shift at a 500-tonne store in Nashik. Experience with temperature logs is useful.', createdBy: PEOPLE.representative._id, createdAt: ago(9) },
+        { title: 'Harvest crew lead', companyName: 'Devgad Growers', salary: '₹900 a day', description: 'Lead a crew of twelve through the mango harvest, April to June. Food and stay included.', createdBy: PEOPLE.representative._id, createdAt: ago(15) }
     ]);
     await JobApplication.create({ jobId: jobs[0]._id, applicantId: PEOPLE.farmer._id, createdAt: ago(2) });
     await JobApplication.create({ jobId: jobs[0]._id, applicantId: PEOPLE.buyer2._id, status: 'reviewed', createdAt: ago(3) });
 
     const note = (who, type, text, link, hours, read = false) => ({ userId: PEOPLE[who]._id, type, text, link, read, createdAt: new Date(now - hours * 3600e3) });
     await Notification.insertMany([
-        note('farmer', 'offer', 'Ravi Traders offered 300 kg at Rs. 21/kg for Tomato', '/my-offers', 7),
-        note('farmer', 'offer', 'Green Basket offered 1000 kg at Rs. 18/kg for Red onion', '/my-offers', 19),
+        note('farmer', 'offer', 'Ravi Traders offered 300 kg at ₹21/kg for Tomato', '/my-offers', 7),
+        note('farmer', 'offer', 'Green Basket offered 1000 kg at ₹18/kg for Red onion', '/my-offers', 19),
         note('farmer', 'listing', 'Your Pomegranate listing needs a change: Please add the harvest grade and how the fruit is packed', `/ads/${ads[4]._id}`, 50, true),
-        note('buyer', 'offer', 'Asha Patil suggested 100 kg at Rs. 172/kg for Alphonso mango', '/my-offers', 18),
+        note('buyer', 'offer', 'Asha Patil suggested 100 kg at ₹172/kg for Alphonso mango', '/my-offers', 18),
         note('buyer', 'message', 'New message from Asha Patil', `/chat/${tomatoChat._id}`, 6.6),
         note('buyer', 'order', 'Asha Patil marked the Alphonso mango order as dispatched', '/orders', 40, true),
         note('representative', 'job', 'Asha Patil applied for Field verification officer', '/jobs', 48)

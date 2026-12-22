@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import api, { SESSION_EXPIRED } from '../services/api';
-import { closeSocket } from '../lib/socket';
+import type { Role } from '../types';
 
 export type User = {
   _id: string;
   name: string;
   email: string;
-  role: string;
+  role: Role;
 };
 
 type AuthContextType = {
@@ -22,6 +22,7 @@ type AuthContextType = {
     contactNumber?: string;
     inviteCode?: string;
   }) => Promise<void>;
+  demoLogin: (role: Role) => Promise<void>;
   logout: () => void;
 };
 
@@ -48,7 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    closeSocket();
+    // Loaded on demand, so the landing page does not download the socket client.
+    import('../lib/socket').then((m) => m.closeSocket());
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setToken(null);
@@ -70,6 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Signing up already returns a token, so nobody has to type their password twice.
     register: async (payload) => {
       saveAuth((await api.post('/api/auth/register', payload)).data.data);
+    },
+    demoLogin: async (role) => {
+      saveAuth((await api.post('/api/auth/demo', { role })).data.data);
     },
   }), [user, token, logout, saveAuth]);
 

@@ -9,3 +9,6 @@ dist/
 .DS_Store
 # private notes, never published
 INTERVIEW_NOTES.md
+
+test-results/
+playwright-report/

@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Advertisement = require('../models/Advertisement');
 const Offer = require('../models/Offer');
 const User = require('../models/User');
-const { recentMonths } = require('../services/statsService');
+const { recentMonths, toSeries } = require('../services/statsService');
 const { resetDemo, DEMO_PASSWORD } = require('../services/demoService');
 const { upgradeOldDocuments } = require('../services/upgradeService');
 const { app, request, as, adBody, verifiedAd, confirmedOrder } = require('./helpers/api');
@@ -14,7 +14,7 @@ describe('notifications', () => {
         const { farmer, buyer } = await confirmedOrder({ quantity: 100, price: 55 });
         const forFarmer = await notes(farmer);
         expect(forFarmer.items.map((n) => n.text)).toEqual([
-            `${buyer.user.name} offered 100 kg at Rs. 55/kg for Basmati rice`,
+            `${buyer.user.name} offered 100 kg at ₹55/kg for Basmati rice`,
             'Your Basmati rice listing is verified and buyers can see it'
         ]);
         expect((await notes(buyer)).items[0].text).toMatch(/accepted 100 kg/);
@@ -49,9 +49,19 @@ describe('stats', () => {
             expect(stats.totals).toEqual({ value: order.total, kg: 100, orders: 1 });
             expect(stats.byCrop).toEqual([{ label: 'Basmati rice', value: 5000, kg: 100 }]);
             expect(stats.byMonth).toHaveLength(6);
+            expect(stats.series).toEqual([{ label: 'Basmati rice', values: [0, 0, 0, 0, 0, 5000] }]);
             expect(stats.byMonth[5]).toMatchObject({ value: 5000, count: 1 });
             expect(stats.offers).toEqual({ accepted: 2 });
         }
+    });
+
+    test('chart series keep the four biggest and add the rest up as Other', () => {
+        const rows = [6, 5, 4, 3, 2, 1].map((value) => ({ _id: { month: '2026-01', label: `c${value}` }, value }));
+        rows.push({ _id: { month: '2025-01', label: 'too old' }, value: 99 });
+        expect(toSeries(['2026-01'], rows)).toEqual([
+            ...[6, 5, 4, 3].map((v) => ({ label: `c${v}`, values: [v] })), { label: 'Other', values: [3] }
+        ]);
+        expect(toSeries(['2026-01'], rows.slice(0, 5))).toHaveLength(5);
     });
 
     test('show a representative what is waiting', async () => {

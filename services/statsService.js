@@ -17,6 +17,24 @@ const fill = (months, rows) => {
     return months.map((month) => ({ month, value: byMonth.get(month)?.value || 0, count: byMonth.get(month)?.count || 0 }));
 };
 
+const MAX_SERIES = 4;
+
+/** Rows of { _id: { month, label }, value } as chart series, biggest first. Small ones become "Other". */
+const toSeries = (months, rows) => {
+    const series = new Map();
+    for (const { _id: { month, label }, value } of rows) {
+        if (!months.includes(month)) continue;
+        if (!series.has(label)) series.set(label, months.map(() => 0));
+        series.get(label)[months.indexOf(month)] += value;
+    }
+    const total = (values) => values.reduce((a, b) => a + b, 0);
+    const all = [...series].map(([label, values]) => ({ label, values }))
+        .sort((a, b) => total(b.values) - total(a.values) || a.label.localeCompare(b.label));
+    if (all.length <= MAX_SERIES + 1) return all;
+    const other = months.map((_, i) => total(all.slice(MAX_SERIES).map((s) => s.values[i])));
+    return [...all.slice(0, MAX_SERIES), { label: 'Other', values: other }];
+};
+
 const toCounts = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.count]));
 
 /** Money, crops and offer results for a farmer or a buyer. */
@@ -38,6 +56,10 @@ const tradeStats = async (user) => {
                         { $match: { createdAt: { $gte: since } } },
                         { $group: { _id: monthOf, value: { $sum: '$total' }, count: { $sum: 1 } } }
                     ],
+                    cropsByMonth: [
+                        { $match: { createdAt: { $gte: since } } },
+                        { $group: { _id: { month: monthOf, label: '$cropName' }, value: { $sum: '$total' } } }
+                    ],
                     byCrop: [
                         { $group: { _id: '$cropName', value: { $sum: '$total' }, kg: { $sum: '$quantity' } } },
                         { $sort: { value: -1 } }, { $limit: 6 }
@@ -51,6 +73,7 @@ const tradeStats = async (user) => {
     return {
         totals: { value: totals.value, kg: totals.kg, orders: totals.count },
         byMonth: fill(months, facets.byMonth),
+        series: toSeries(months, facets.cropsByMonth),
         byCrop: facets.byCrop.map((c) => ({ label: c._id, value: c.value, kg: c.kg })),
         offers: toCounts(offers)
     };
@@ -60,15 +83,17 @@ const tradeStats = async (user) => {
 const verificationStats = async (user) => {
     const months = recentMonths();
     const since = new Date(`${months[0]}-01T00:00:00+05:30`);
+    const listingStatus = { $cond: ['$isVerified', 'verified', { $cond: [{ $ifNull: ['$rejectionReason', false] }, 'rejected', 'waiting'] }] };
     const [[facets], verifiedByMe] = await Promise.all([
         Advertisement.aggregate([{
             $facet: {
                 byStatus: [{
-                    $group: {
-                        _id: { $cond: ['$isVerified', 'verified', { $cond: [{ $ifNull: ['$rejectionReason', false] }, 'rejected', 'waiting'] }] },
-                        count: { $sum: 1 }
-                    }
+                    $group: { _id: listingStatus, count: { $sum: 1 } }
                 }],
+                statusByMonth: [
+                    { $match: { createdAt: { $gte: since } } },
+                    { $group: { _id: { month: monthOf, label: listingStatus }, value: { $sum: 1 } } }
+                ],
                 byMonth: [{ $match: { createdAt: { $gte: since } } }, { $group: { _id: monthOf, value: { $sum: 1 } } }],
                 byState: [
                     { $group: { _id: '$farmLocation.state', value: { $sum: 1 } } }, { $sort: { value: -1 } }, { $limit: 6 }
@@ -81,6 +106,7 @@ const verificationStats = async (user) => {
     return {
         totals: { waiting, verified, rejected, verifiedByMe },
         byMonth: fill(months, facets.byMonth),
+        series: toSeries(months, facets.statusByMonth),
         byState: facets.byState.map((s) => ({ label: s._id, value: s.value }))
     };
 };
@@ -97,4 +123,4 @@ const priceInsight = async (ad) => {
     return { average: Math.round(row.average * 100) / 100, lowest: row.lowest, highest: row.highest, listings: row.listings };
 };
 
-module.exports = { statsFor, priceInsight, recentMonths };
+module.exports = { statsFor, priceInsight, recentMonths, toSeries };

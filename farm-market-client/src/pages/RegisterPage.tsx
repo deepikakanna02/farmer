@@ -1,156 +1,59 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import AuthLayout from '../components/AuthLayout';
+import { Button, ErrorNote, Field } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../services/api';
+import type { Role } from '../types';
 
-function RegisterPage() {
+const ROLES: { role: Role; label: string; text: string }[] = [
+  { role: 'buyer', label: 'Buyer', text: 'Browse and bid' },
+  { role: 'farmer', label: 'Farmer', text: 'List crops to sell' },
+  { role: 'representative', label: 'Representative', text: 'Check listings' },
+];
+
+export default function RegisterPage() {
   const { user, register } = useAuth();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState('buyer');
-  const [contactNumber, setContactNumber] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [role, setRole] = useState<Role>('buyer');
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = async (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setError('');
-    if (!name.trim() || !email.trim() || !password.trim() || !role.trim()) {
-      setError('Name, email, password and role are required');
-      return;
-    }
-    setSubmitting(true);
+    setBusy(true);
     try {
-      await register({ name, email, password, role, contactNumber, inviteCode });
+      await register({ name: data.name, email: data.email, password: data.password, role, contactNumber: data.contactNumber, inviteCode: data.inviteCode });
     } catch (err) {
-      setError(errorMessage(err, 'Registration failed. Please try again.'));
-    } finally {
-      setSubmitting(false);
+      setError(errorMessage(err, 'Could not create the account. Try again.'));
+      setBusy(false);
     }
   };
 
   if (user) return <Navigate to="/home" replace />;
-
   return (
-    <div className="form-page">
-      <form className="form-card" onSubmit={onSubmit}>
-        <h2>Create Account</h2>
-        <p className="form-desc">Join India's trusted farm marketplace</p>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="reg-name">Full Name</label>
-          <input
-            id="reg-name"
-            className="form-input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your full name"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="reg-email">Email Address</label>
-          <input
-            id="reg-email"
-            className="form-input"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="reg-password">Password</label>
-          <input
-            id="reg-password"
-            className="form-input"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters"
-            minLength={8}
-            maxLength={72}
-            autoComplete="new-password"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">I am a...</label>
-          <div className="role-selector">
-            {[
-              { value: 'buyer', label: 'Buyer' },
-              { value: 'farmer', label: 'Farmer' },
-              { value: 'representative', label: 'Rep' },
-            ].map((r) => (
-              <div className="role-option" key={r.value}>
-                <input
-                  type="radio"
-                  id={`role-${r.value}`}
-                  name="role"
-                  value={r.value}
-                  checked={role === r.value}
-                  onChange={() => setRole(r.value)}
-                />
-                <label htmlFor={`role-${r.value}`}>
-                  <span className="role-option-name">{r.label}</span>
-                </label>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {role === 'representative' && (
-          <div className="form-group">
-            <label className="form-label" htmlFor="reg-invite">Invite code</label>
-            <input
-              id="reg-invite"
-              className="form-input"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-              placeholder="From your Farm Trade coordinator"
-            />
-          </div>
-        )}
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="reg-contact">
-            Contact Number <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optional)</span>
-          </label>
-          <input
-            id="reg-contact"
-            className="form-input"
-            value={contactNumber}
-            onChange={(e) => setContactNumber(e.target.value)}
-            placeholder="+91 XXXXX XXXXX"
-          />
-        </div>
-
-        {error && <p className="form-error">{error}</p>}
-
-        <button className="primary-btn" type="submit" disabled={submitting}>
-          {submitting
-            ? <><span className="spinner" style={{ borderTopColor: '#fff' }} /> Creating account...</>
-            : 'Create Account'
-          }
-        </button>
-
-        <p className="form-footer">
-          Already have an account?{' '}
-          <Link className="link-text" to="/login">Sign in</Link>
-        </p>
-        <p className="form-footer">
-          <Link className="link-text" to="/">Back to home</Link>
-        </p>
+    <AuthLayout title="Create your account">
+      <form onSubmit={onSubmit} className="form">
+        <fieldset className="choices">
+          <legend>I am a</legend>
+          {ROLES.map((r) => (
+            <label key={r.role}>
+              <input type="radio" name="role" value={r.role} checked={role === r.role} onChange={() => setRole(r.role)} />
+              <b>{r.label}</b><small>{r.text}</small>
+            </label>
+          ))}
+        </fieldset>
+        <Field label="Full name" name="name" autoComplete="name" maxLength={80} required />
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} hint="At least 8 characters" required />
+        <Field label="Phone (optional)" name="contactNumber" type="tel" autoComplete="tel" hint="Shared only with someone you have an order or offer with" />
+        {role === 'representative' && <Field label="Invite code" name="inviteCode" hint="From your Farm Trade coordinator" />}
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" busy={busy}>Create account</Button>
+        <p className="form-foot"><span>Already have an account? <Link to="/login">Log in</Link></span></p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
-
-export default RegisterPage;

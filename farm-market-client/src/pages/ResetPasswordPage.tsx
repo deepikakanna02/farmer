@@ -1,140 +1,43 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import AuthLayout from '../components/AuthLayout';
+import { Button, ErrorNote, Field } from '../components/ui';
+import { toast } from '../lib/toast';
 import api, { errorMessage } from '../services/api';
 
-function ResetPasswordPage() {
-  const { token } = useParams<{ token: string }>();
+export default function ResetPasswordPage() {
+  const { token } = useParams();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [again, setAgain] = useState('');
   const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (password !== again) { setError('The two passwords are different'); return; }
     setError('');
-
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters'); return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match'); return;
-    }
-    if (!token) {
-      setError('Reset token is missing from the URL'); return;
-    }
-
-    setSubmitting(true);
+    setBusy(true);
     try {
-      await api.post(`/api/auth/reset-password/${token}`, { password });
-      setDone(true);
-      setTimeout(() => navigate('/login'), 3000);
+      const { data } = await api.post(`/api/auth/reset-password/${token}`, { password });
+      toast(data.message);
+      navigate('/login');
     } catch (err) {
-      setError(errorMessage(err, 'Reset failed. The link may have expired.'));
-    } finally {
-      setSubmitting(false);
+      setError(errorMessage(err, 'Could not change the password. Try again.'));
+      setBusy(false);
     }
   };
 
-  if (done) {
-    return (
-      <div className="form-page">
-        <div className="form-card" style={{ textAlign: 'center', padding: '48px 32px' }}>
-          <div style={{
-            width: 64, height: 64, borderRadius: '50%',
-            background: 'rgba(46, 125, 50, 0.1)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 20px'
-          }}>
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
-          </div>
-          <h2 style={{ marginBottom: 10 }}>Password Updated!</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 15, lineHeight: 1.7, marginBottom: 24 }}>
-            Your password has been reset successfully. Redirecting you to login...
-          </p>
-          <Link to="/login" className="primary-btn" style={{ display: 'inline-flex', width: 'auto', padding: '11px 28px' }}>
-            Go to Login
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="form-page">
-      <form className="form-card" onSubmit={onSubmit}>
-        <div>
-          <h2>Set New Password</h2>
-          <p className="form-desc">Choose a strong password for your account.</p>
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="new-password">New Password</label>
-          <input
-            id="new-password"
-            className="form-input"
-            type="password"
-            placeholder="At least 6 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoFocus
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="confirm-password">Confirm Password</label>
-          <input
-            id="confirm-password"
-            className="form-input"
-            type="password"
-            placeholder="Re-enter your password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-        </div>
-
-        {/* Password strength indicator */}
-        {password.length > 0 && (
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            {[1, 2, 3, 4].map((level) => {
-              const strength = password.length < 8 ? 1 : password.length < 8 ? 2 : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 4 : 3;
-              return (
-                <div key={level} style={{
-                  height: 4, flex: 1, borderRadius: 4,
-                  background: level <= strength
-                    ? strength <= 1 ? '#C0392B' : strength === 2 ? '#E67E22' : strength === 3 ? '#F1C40F' : '#2E7D32'
-                    : 'var(--border)',
-                  transition: 'background 0.2s'
-                }} />
-              );
-            })}
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-              {password.length < 8 ? 'Too short' : password.length < 8 ? 'Weak' : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 'Strong' : 'Fair'}
-            </span>
-          </div>
-        )}
-
-        {error && <p className="form-error">{error}</p>}
-
-        <button className="primary-btn" type="submit" disabled={submitting}>
-          {submitting
-            ? <><span className="spinner" style={{ borderTopColor: '#fff' }} /> Updating...</>
-            : 'Update Password'
-          }
-        </button>
-
-        <p className="form-footer">
-          <Link className="link-text" to="/login">Cancel — back to login</Link>
-        </p>
+    <AuthLayout title="Choose a new password">
+      <form onSubmit={onSubmit} className="form">
+        <Field label="New password" type="password" autoComplete="new-password" minLength={8} maxLength={72} hint="At least 8 characters" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="New password again" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" busy={busy}>Save password</Button>
+        <p className="form-foot"><Link to="/forgot-password">Ask for a new link</Link></p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
-
-export default ResetPasswordPage;
