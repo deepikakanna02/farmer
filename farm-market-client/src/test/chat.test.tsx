@@ -3,22 +3,10 @@ import userEvent from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
 import { beforeEach, expect, test, vi } from 'vitest';
 import api from '../services/api';
+import { fake } from './fakeSocket';
 import { logInAs, openApp, people } from './helpers';
 
-const { fake } = vi.hoisted(() => {
-  const handlers: Record<string, Set<(data?: unknown) => void>> = {};
-  return {
-    fake: {
-      connected: true,
-      on: (e: string, fn: () => void) => { (handlers[e] ??= new Set()).add(fn); },
-      off: (e: string, fn: () => void) => { handlers[e]?.delete(fn); },
-      emit: () => {},
-      close: () => {},
-      fire: (e: string, data?: unknown) => handlers[e]?.forEach((fn) => fn(data)),
-    },
-  };
-});
-vi.mock('../lib/socket', () => ({ getSocket: () => fake, closeSocket: () => {}, ask: () => Promise.resolve({ ok: true }) }));
+vi.mock('../lib/socket', () => import('./fakeSocket'));
 
 const reply = (data: unknown) => ({ data: { success: true, data } }) as AxiosResponse;
 const message = (id: string, text: string, sender: { _id: string; name: string; role: string }) =>
