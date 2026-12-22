@@ -126,3 +126,6 @@ exports.rejectAd = review(
     (req) => ({ rejectionReason: req.body.reason, verifiedBy: null }),
     (ad) => `Your ${ad.cropName} listing needs a change: ${ad.rejectionReason}`
 );
+
+exports.SORTS = SORTS;
+exports.STATUSES = STATUSES;

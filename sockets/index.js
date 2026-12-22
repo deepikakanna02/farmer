@@ -4,6 +4,7 @@ const { env } = require('../config/env');
 const { userFromToken } = require('../middleware/auth');
 const { chatFor, sendMessage } = require('../services/chatService');
 const { userRoom } = require('../services/notificationService');
+const { socketsOpen } = require('../utils/metrics');
 
 /** Wraps a handler so the client always gets { ok } or { ok: false, message }, never a crash. */
 const reply = (handler) => async (payload, ack) => {
@@ -41,6 +42,8 @@ const createSockets = (httpServer) => {
 
     io.on('connection', (socket) => {
         const { user } = socket.data;
+        socketsOpen.inc();
+        socket.on('disconnect', () => socketsOpen.dec());
         // Every device of this person gets their notifications.
         socket.join(userRoom(user._id));
 

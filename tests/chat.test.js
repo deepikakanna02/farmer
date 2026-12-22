@@ -2,6 +2,8 @@ const http = require('http');
 const mongoose = require('mongoose');
 const { io: connect } = require('socket.io-client');
 const Chat = require('../models/Chat');
+const Message = require('../models/Message');
+const { upgradeOldDocuments } = require('../services/upgradeService');
 const createSockets = require('../sockets');
 const { app, as, verifiedAd } = require('./helpers/api');
 
@@ -49,8 +51,45 @@ describe('conversations', () => {
         expect((await outsider.get(`/api/chat/${id}`)).status).toBe(403);
         expect((await b.get(`/api/chat/${id}`)).body.data.messages[0].text).toBe('Is it organic?');
         const list = (await b.get('/api/chat')).body.data;
-        expect(list[0].messages[0].text).toBe('Is it organic?');
+        expect(list[0].lastMessage.text).toBe('Is it organic?');
         expect((await outsider.get('/api/chat')).body.data).toEqual([]);
+    });
+});
+
+describe('long chats', () => {
+    test('come in pages of 50, newest first, and only for the people in them', async () => {
+        const [a, b, outsider] = [await as('buyer'), await as('farmer'), await as('buyer')];
+        const id = (await a.post('/api/chat', { otherUserId: b.id })).body.data._id;
+        await Message.insertMany(Array.from({ length: 120 }, (_, i) => ({ chatId: id, senderId: a.id, text: `m${i}` })));
+        const first = (await b.get(`/api/chat/${id}`)).body.data;
+        expect(first.messages).toHaveLength(50);
+        expect([first.messages[0].text, first.messages[49].text, first.hasMore]).toEqual(['m70', 'm119', true]);
+        const older = (before) => b.get(`/api/chat/${id}/messages?before=${before}`).then((r) => r.body.data);
+        const second = await older(first.messages[0]._id);
+        const third = await older(second.messages[0]._id);
+        expect([second.messages[0].text, second.hasMore]).toEqual(['m20', true]);
+        expect([third.messages.length, third.messages[0].text, third.hasMore]).toEqual([20, 'm0', false]);
+        expect((await outsider.get(`/api/chat/${id}/messages`)).status).toBe(403);
+        expect((await b.get(`/api/chat/${id}/messages?before=x`)).status).toBe(400);
+    });
+
+    test('from before messages had their own collection are copied once, and the originals stay', async () => {
+        const [a, b] = [await as('buyer'), await as('farmer')];
+        const old = ['first', 'second'].map((text) => ({
+            _id: new mongoose.Types.ObjectId(), senderId: new mongoose.Types.ObjectId(a.id), text, timestamp: new Date('2026-01-01')
+        }));
+        const { insertedId: id } = await Chat.collection.insertOne({
+            participants: [a.id, b.id].map((x) => new mongoose.Types.ObjectId(x)), messages: old, updatedAt: new Date('2026-01-01')
+        });
+        await upgradeOldDocuments();
+        // As if the server had died after copying but before marking the chat as done.
+        await Chat.collection.updateOne({ _id: id }, { $unset: { messagesMoved: 1 } });
+        await upgradeOldDocuments();
+        expect((await b.get(`/api/chat/${id}`)).body.data.messages.map((m) => m.text)).toEqual(['first', 'second']);
+        expect((await b.get('/api/chat')).body.data[0].lastMessage.text).toBe('second');
+        expect((await Chat.collection.findOne({ _id: id })).messages).toHaveLength(2);
+        await a.post('/api/chat/message', { conversationId: id, text: 'third' });
+        expect((await b.get(`/api/chat/${id}`)).body.data.messages).toHaveLength(3);
     });
 });
 

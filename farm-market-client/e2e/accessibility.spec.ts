@@ -18,6 +18,9 @@ async function check(page: Page, name: string) {
   expect.soft(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
 }
 
+// These only read, so they can run side by side.
+test.describe.configure({ mode: 'parallel' });
+
 test('public pages', async ({ page }) => {
   for (const url of ['/', '/login', '/register', '/forgot-password', '/reset-password/x', '/nope']) {
     await page.goto(url);

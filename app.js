@@ -5,6 +5,7 @@ const { default: helmet } = require('helmet');
 const mongoose = require('mongoose');
 const { rateLimit } = require('express-rate-limit');
 const { env } = require('./config/env');
+const requestLog = require('./middleware/requestLog');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 const app = express();
@@ -13,6 +14,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+app.use(requestLog);
 app.use(helmet());
 app.use(cors({ origin: env.clientUrls }));
 app.use(express.json({ limit: '100kb' }));
@@ -38,6 +40,7 @@ app.get('/api/health', (req, res) => {
     const db = mongoose.connection.readyState === 1;
     res.status(db ? 200 : 503).json({ status: db ? 'healthy' : 'unhealthy', db, uptime: Math.round(process.uptime()) });
 });
+app.use('/metrics', require('./routes/metricsRoutes'));
 app.use('/api/images', require('./routes/imageRoutes'));
 
 app.use('/api', limiter(1000, 'Too many requests. Please wait a few minutes.'));

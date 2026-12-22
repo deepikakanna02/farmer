@@ -279,3 +279,4 @@ main#main:has(.chats) { padding-bottom: 24px; }
   .filters .tabs button { flex: 1 0 auto; padding-inline: 11px; }
   .offer footer .sum { width: 100%; }
 }
+.older { display: flex; margin: 0 auto 16px; }

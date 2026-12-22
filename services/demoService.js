@@ -4,6 +4,7 @@ const Advertisement = require('../models/Advertisement');
 const Offer = require('../models/Offer');
 const Order = require('../models/Order');
 const Chat = require('../models/Chat');
+const Message = require('../models/Message');
 const Job = require('../models/Job');
 const JobApplication = require('../models/JobApplication');
 const Notification = require('../models/Notification');
@@ -64,10 +65,13 @@ const removeSampleData = async () => {
     const ads = await Advertisement.distinct('_id', { farmerId: { $in: people } });
     /** @type {any[]} */
     const jobs = await Job.distinct('_id', { createdBy: { $in: people } });
+    /** @type {any[]} */
+    const chats = await Chat.distinct('_id', { participants: { $in: people } });
     await Promise.all([
+        Message.deleteMany({ chatId: { $in: chats } }),
         Offer.deleteMany({ $or: [{ buyerId: { $in: people } }, { adId: { $in: ads } }] }),
         Order.deleteMany({ $or: [{ buyerId: { $in: people } }, { farmerId: { $in: people } }] }),
-        Chat.deleteMany({ participants: { $in: people } }),
+        Chat.deleteMany({ _id: { $in: chats } }),
         JobApplication.deleteMany({ $or: [{ applicantId: { $in: people } }, { jobId: { $in: jobs } }] }),
         Notification.deleteMany({ userId: { $in: people } })
     ]);
@@ -122,11 +126,15 @@ const resetDemo = async (now = Date.now()) => {
     ]);
 
     const message = (who, text, hours) => ({ senderId: PEOPLE[who]._id, text, timestamp: new Date(now - hours * 3600e3) });
-    const chat = (ad, a, b, messages) => ({
-        key: chatKey(PEOPLE[a]._id, PEOPLE[b]._id, ads[ad]._id), participants: [PEOPLE[a]._id, PEOPLE[b]._id],
-        buyerId: PEOPLE[a]._id, adId: ads[ad]._id, messages, updatedAt: messages.at(-1).timestamp
-    });
-    const [tomatoChat] = await Chat.create([
+    const chat = async (ad, a, b, messages) => {
+        const made = await Chat.create({
+            key: chatKey(PEOPLE[a]._id, PEOPLE[b]._id, ads[ad]._id), participants: [PEOPLE[a]._id, PEOPLE[b]._id],
+            buyerId: PEOPLE[a]._id, adId: ads[ad]._id, lastMessage: messages.at(-1), updatedAt: messages.at(-1).timestamp
+        });
+        await Message.insertMany(messages.map((m) => ({ ...m, chatId: made._id })));
+        return made;
+    };
+    const [tomatoChat] = await Promise.all([
         chat(0, 'buyer', 'farmer', [
             message('buyer', 'Hello, are these tomatoes from this week\'s picking?', 7.5),
             message('farmer', 'Yes, picked on Tuesday. The next picking is on Saturday.', 7.2),

@@ -1,4 +1,6 @@
 const Advertisement = require('../models/Advertisement');
+const Chat = require('../models/Chat');
+const Message = require('../models/Message');
 const Offer = require('../models/Offer');
 
 /**
@@ -24,6 +26,17 @@ const upgradeOldDocuments = async () => {
             if (err.code !== 11000) throw err;
             return Offer.updateOne({ _id: offer._id }, { open: false, status: 'withdrawn', quantity, history });
         });
+        changed += 1;
+    }
+    for await (const chat of Chat.find({ messagesMoved: { $exists: false } }).select('messages').lean()) {
+        const old = chat.messages || [];
+        // Copied with their own ids, so running this again after a crash cannot make doubles. The originals stay.
+        if (old.length) {
+            await Message.bulkWrite(old.map((m) => ({
+                updateOne: { filter: { _id: m._id }, update: { $setOnInsert: { chatId: chat._id, senderId: m.senderId, text: m.text, timestamp: m.timestamp } }, upsert: true }
+            })));
+        }
+        await Chat.updateOne({ _id: chat._id }, { messagesMoved: true, lastMessage: old.at(-1) || null });
         changed += 1;
     }
     return changed;

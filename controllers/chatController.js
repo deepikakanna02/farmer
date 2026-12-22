@@ -1,5 +1,5 @@
 const Chat = require('../models/Chat');
-const { openChat, chatFor, sendMessage } = require('../services/chatService');
+const { openChat, chatFor, messagesOf, sendMessage } = require('../services/chatService');
 const { asyncHandler, ok } = require('../utils/http');
 
 exports.createOrGetChat = asyncHandler(async (req, res) => {
@@ -10,10 +10,15 @@ exports.getChat = asyncHandler(async (req, res) => {
     const chat = await chatFor(req.user, req.params.conversationId);
     await chat.populate([
         { path: 'participants', select: 'name role' },
-        { path: 'adId', select: 'cropName' },
-        { path: 'messages.senderId', select: 'name role' }
+        { path: 'adId', select: 'cropName' }
     ]);
-    ok(res, chat);
+    ok(res, { ...chat.toObject(), ...await messagesOf(chat._id) });
+});
+
+/** Older messages, for scrolling back. */
+exports.getMessages = asyncHandler(async (req, res) => {
+    const chat = await chatFor(req.user, req.params.conversationId, 'participants');
+    ok(res, await messagesOf(chat._id, req.query.before));
 });
 
 exports.addMessage = asyncHandler(async (req, res) => {
@@ -22,8 +27,7 @@ exports.addMessage = asyncHandler(async (req, res) => {
 });
 
 exports.getUserChats = asyncHandler(async (req, res) => {
-    // Only the last message is needed for the list, not whole histories.
-    const chats = await Chat.find({ participants: req.user._id }, { messages: { $slice: -1 } })
+    const chats = await Chat.find({ participants: req.user._id })
         .populate('participants', 'name role')
         .populate('adId', 'cropName')
         .sort({ updatedAt: -1 });

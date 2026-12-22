@@ -1,3 +1,5 @@
+const Advertisement = require('../models/Advertisement');
+const { SORTS, STATUSES } = require('../controllers/adController');
 const { app, request, as, adBody, verifiedAd } = require('./helpers/api');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
@@ -181,4 +183,14 @@ test('price insight compares with other verified listings of the same crop', asy
     const buyer = await as('buyer');
     const { market } = (await buyer.get(`/api/ads/${ad._id}`)).body.data;
     expect(market).toEqual({ average: 22.5, lowest: 20, highest: 25, listings: 2 });
+});
+
+test('the market page reads its first page from an index, in every sort order', async () => {
+    const { ad } = await verifiedAd();
+    const fields = await Advertisement.findById(ad._id).select('+keywords +crop -_id').lean();
+    await Advertisement.insertMany(Array.from({ length: 200 }, (_, i) => ({ ...fields, pricePerKg: 10 + i, createdAt: new Date(Date.now() - i * 1000) })));
+    for (const sort of Object.values(SORTS)) {
+        const { executionStats } = await Advertisement.find({ ...STATUSES.verified, availableQuantity: { $gt: 0 } }).sort(sort).limit(12).explain('executionStats');
+        expect(executionStats.totalDocsExamined).toBeLessThan(30);
+    }
 });
