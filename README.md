@@ -19,6 +19,10 @@ A farmer (left) and a buyer (right) agree on a price. Each step shows up on the 
 | ![Landing page](docs/images/landing.webp) | ![Farmer's home page with open tasks and a sales chart](docs/images/home.webp) |
 | ![Market with search and filters](docs/images/market.webp) | ![A carrot listing with its offer form](docs/images/crop.webp) |
 
+On a phone:
+
+<img src="docs/images/phone.webp" width="640" alt="Three phone screens: the tomato section of the front page, a carrot listing and the offers page">
+
 ## Features
 
 **Farmers** list crops with photos, answer offers, and follow orders and sales by month and crop.
@@ -87,7 +91,7 @@ Load tests ran on one 4-core machine with server, database and clients together,
 | Login | JWT, bcrypt | The same token works for REST and sockets |
 | Web | React 19, TypeScript, Vite 8 | Typed, with pages loaded on demand |
 | Motion | GSAP, Lenis, a 2D canvas | Scrolling plays rendered 3D frames, so no 3D engine is downloaded. GSAP and Lenis load on the front page only |
-| Pictures | Blender, from code in [`farm-market-client/art`](farm-market-client/art) | Every vegetable is an own 3D model, so there are no stock photos to license |
+| Pictures | Blender, from code in [`farm-market-client/art`](farm-market-client/art) | Every vegetable was modelled in 3D for this app, so there are no stock photos to license |
 | Tests | Jest, Vitest, Playwright, axe | Real MongoDB in API tests, real browsers for the full trade |
 | Operations | Docker, GitHub Actions, Prometheus metrics | The same images run locally, in CI and live |
 
