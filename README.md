@@ -8,12 +8,16 @@
 
 The API runs on a free plan that sleeps when nobody uses it, so the first click can take up to a minute. The sample data is rebuilt every time it wakes.
 
-![A farmer and a buyer agree on a price in two browser windows, and each sees the other's step at once](docs/images/live-deal.gif)
+![Scrolling the front page: a tomato turns and drops into its own section, then a crate of tomatoes tips into another](docs/images/scroll.webp)
+
+A farmer (left) and a buyer (right) agree on a price. Each step shows up on the other side at once:
+
+![A farmer and a buyer agree on a price in two browser windows](docs/images/live-deal.webp)
 
 | | |
 |---|---|
 | ![Landing page](docs/images/landing.webp) | ![Farmer's home page with open tasks and a sales chart](docs/images/home.webp) |
-| ![Market with search and filters](docs/images/market.webp) | ![Chat between a farmer and a buyer](docs/images/chat.webp) |
+| ![Market with search and filters](docs/images/market.webp) | ![A carrot listing with its offer form](docs/images/crop.webp) |
 
 ## Features
 
@@ -27,6 +31,7 @@ The API runs on a free plan that sleeps when nobody uses it, so the first click 
 - **Orders that cannot oversell.** Accepting an offer reserves the stock in one atomic database update.
 - **Live updates.** Offers, orders, reviews, applications and messages arrive over Socket.io, and the open page refreshes itself.
 - **Payment.** Razorpay checkout where the server sets the amount and checks the signature. It is switched off in the demo because it needs merchant keys.
+- **Pages you play by scrolling.** On the front page a vegetable turns and drops from section to section and a crate of tomatoes tips into another. Inside, every page has its own colour and its own turning vegetable.
 - **Accessible.** Works by keyboard, respects reduced motion, and every page is checked with axe at phone and desktop size.
 
 ## Architecture
@@ -60,17 +65,17 @@ flowchart LR
 | Chat delivery, 1,000 connections, 200 messages/s, 500 messages already in each chat (p50) | 6,493 ms | **3.6 ms** |
 | Server memory in that test | 1,400 MB | **171 MB** |
 | Market page with 20,000 listings (p50) | 909 ms, 9 MB | **14.9 ms, 6 KB** |
-| Lighthouse mobile: performance / accessibility / best practices / SEO | 96 / 87 / 100 / 91 | **97 / 100 / 100 / 100** |
+| Lighthouse mobile: performance / accessibility / best practices / SEO | 96 / 87 / 100 / 91 | **94 / 100 / 100 / 100** |
 | Lighthouse desktop, same order | 99 / 87 / 100 / 91 | **100 / 100 / 100 / 100** |
 | API tests | 0 could run | **98, covering 99% of lines** |
-| Web tests | 0 | **33, covering 92% of lines** |
+| Web tests | 0 | **42, covering 90% of lines** |
 | Vulnerable production packages | 21 | **0** |
 
 - **5,000 connections at once** with 499 messages a second: all 3,998 messages delivered, p95 6.6 ms, 286 MB. At about 1,000 messages a second one process runs out of CPU and p95 rises to 629 ms.
 - **10 buyers accepting 100 kg each of a 500 kg crop at the same moment:** exactly 5 succeed.
 - **On the live site:** Lighthouse mobile 99 / 100 / 100 / 100, desktop 100 in all four.
 
-Load tests ran on one 4-core machine with server, database and clients together, so they contain no network delay. Lighthouse numbers are medians of 3 runs. Web coverage leaves out two animation files that need a real browser. Method and full tables: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). What was broken at the start and how it was fixed: [docs/AUDIT.md](docs/AUDIT.md).
+Load tests ran on one 4-core machine with server, database and clients together, so they contain no network delay. Lighthouse numbers are medians of 3 runs. Web coverage leaves out the three animation files, which need a real browser. Method and full tables: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). What was broken at the start and how it was fixed: [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Tech stack
 
@@ -81,7 +86,8 @@ Load tests ran on one 4-core machine with server, database and clients together,
 | Live updates | Socket.io 4 | Rooms, acknowledgements and reconnects, with a fallback when WebSockets are blocked |
 | Login | JWT, bcrypt | The same token works for REST and sockets |
 | Web | React 19, TypeScript, Vite 8 | Typed, with pages loaded on demand |
-| Motion | GSAP, Lenis | Landing page only, loaded on first interaction |
+| Motion | GSAP, Lenis, a 2D canvas | Scrolling plays rendered 3D frames, so no 3D engine is downloaded. GSAP and Lenis load on the front page only |
+| Pictures | Blender, from code in [`farm-market-client/art`](farm-market-client/art) | Every vegetable is an own 3D model, so there are no stock photos to license |
 | Tests | Jest, Vitest, Playwright, axe | Real MongoDB in API tests, real browsers for the full trade |
 | Operations | Docker, GitHub Actions, Prometheus metrics | The same images run locally, in CI and live |
 

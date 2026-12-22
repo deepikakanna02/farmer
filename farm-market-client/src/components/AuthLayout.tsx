@@ -1,11 +1,8 @@
 import type { ReactNode } from 'react';
-import { cropArt } from '../lib/cropArt';
 import { Logo } from './Shell';
 import '../styles/app.css';
 
-const CROPS = ['Tomato', 'Mustard', 'Alphonso mango', 'Spinach', 'Red onion', 'Wheat', 'Banana', 'Green chilli', 'Potato'];
-
-export default function AuthLayout({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+export default function AuthLayout({ title, lead, crop = 'tomato', children }: { title: string; lead?: string; crop?: string; children: ReactNode }) {
   return (
     <div className="auth">
       <div className="auth-form">
@@ -17,7 +14,8 @@ export default function AuthLayout({ title, lead, children }: { title: string; l
         </main>
       </div>
       <div className="auth-art" aria-hidden="true">
-        {CROPS.map((c) => <img key={c} src={cropArt(c)} alt="" />)}
+        <img src={`/crops/${crop}.webp`} alt="" width={900} height={1125} />
+        <p>Grown here. Sold fair.</p>
       </div>
     </div>
   );

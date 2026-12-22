@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import OfferCard from '../components/OfferCard';
-import { ButtonLink, Empty, ErrorNote, PageHead, Skeletons } from '../components/ui';
+import Band from '../components/Band';
+import { ButtonLink, Empty, ErrorNote, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useApi } from '../lib/useApi';
 import type { Offer } from '../types';
@@ -18,7 +19,7 @@ export default function OffersPage() {
 
   return (
     <>
-      <PageHead title="Offers">{farmer ? 'Accepting an offer reserves the crop and creates an order.' : 'Prices you offered, and what the farmers answered.'}</PageHead>
+      <Band crop="brinjal" title="Offers">{farmer ? 'Accepting an offer reserves the crop and creates an order.' : 'Prices you offered, and what the farmers answered.'}</Band>
       <div className="tabs" role="group" aria-label="Which offers">
         <button type="button" aria-pressed={showOpen} onClick={() => setShowOpen(true)}>Open{data && ` (${open.length})`}</button>
         <button type="button" aria-pressed={!showOpen} onClick={() => setShowOpen(false)}>Finished{data && ` (${done.length})`}</button>

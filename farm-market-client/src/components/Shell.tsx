@@ -34,10 +34,6 @@ const LINKS: Record<Role, { to: string; label: string; Icon: typeof Bell }[]> = 
 
 export const Logo = ({ to }: { to: string }) => (
   <Link to={to} className="logo" aria-label="Farm Trade, home">
-    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#f2b632" />
-      <path d="M-2 27C8 19 24 19 34 27M-2 20.5C8 12.5 24 12.5 34 20.5M-2 14C8 6 24 6 34 14" fill="none" stroke="#1d4d2b" strokeWidth="3" />
-    </svg>
     Farm Trade
   </Link>
 );

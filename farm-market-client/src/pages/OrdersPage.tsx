@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Mail, MessageCircle, Phone } from 'lucide-react';
-import { Badge, Button, ButtonLink, CropPicture, Dialog, Empty, ErrorNote, PageHead, Skeletons } from '../components/ui';
+import Band from '../components/Band';
+import { Badge, Button, ButtonLink, CropPicture, Dialog, Empty, ErrorNote, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { date, kg, money } from '../lib/format';
 import { payFor } from '../lib/payments';
@@ -49,7 +50,7 @@ function OrderCard({ order, role, canPay, onChange }: { order: Order; role: 'far
 
   return (
     <article className="order">
-      <CropPicture ad={order} />
+      <span className="offer-crop"><CropPicture ad={order} /></span>
       <div>
         <header>
           <h2>{order.cropName}</h2>
@@ -91,7 +92,7 @@ export default function OrdersPage() {
   const role = user?.role === 'farmer' ? 'farmer' : 'buyer';
   return (
     <>
-      <PageHead title="Orders">{role === 'farmer' ? 'Mark an order as dispatched when it leaves your farm.' : 'Mark an order as received when it reaches you.'}</PageHead>
+      <Band crop="crate" title="Orders">{role === 'farmer' ? 'Mark an order as dispatched when it leaves your farm.' : 'Mark an order as received when it reaches you.'}</Band>
       <ErrorNote onRetry={reload}>{error}</ErrorNote>
       {!data && !error && <Skeletons className="stack-list" />}
       {data?.length === 0 && (

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useViewTransitionState } from 'react-router-dom';
 import { Search, SlidersHorizontal } from 'lucide-react';
-import { Badge, Button, ButtonLink, CropPicture, Empty, ErrorNote, PageHead, Skeletons } from '../components/ui';
+import Band from '../components/Band';
+import { Badge, Button, ButtonLink, CropTile, Empty, ErrorNote, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { adStatus } from '../lib/ads';
 import { date, kg, money } from '../lib/format';
@@ -20,7 +21,7 @@ function ListingCard({ ad, showStatus }: { ad: Ad; showStatus: boolean }) {
     <li className="lift listing">
       <span className="lift-shadow" aria-hidden="true" />
       <Link to={to} state={{ ad }} viewTransition className="lift-face">
-        <span className="listing-picture" style={{ viewTransitionName: opening ? 'crop-picture' : undefined }}><CropPicture ad={ad} /></span>
+        <span className="listing-picture" style={{ viewTransitionName: opening ? 'crop-picture' : undefined }}><CropTile ad={ad} /></span>
         <span className="listing-text">
           <span className="listing-top"><b>{ad.cropName}</b><span className="price">{money(ad.pricePerKg)}<small>/kg</small></span></span>
           <span>{ad.farmLocation.village}, {ad.farmLocation.state}</span>
@@ -56,7 +57,9 @@ export default function MarketPage() {
   const search = (value: string) => {
     setQ(value);
     clearTimeout(typing.current);
-    typing.current = setTimeout(() => set('q', value.trim()), 250);
+    const here = window.location.pathname;
+    // A listing opened while this waits has already changed the address. Searching then would undo the click.
+    typing.current = setTimeout(() => { if (window.location.pathname === here) set('q', value.trim()); }, 250);
   };
   const clear = () => { setQ(''); setParams({}); };
 
@@ -64,7 +67,9 @@ export default function MarketPage() {
   const filtered = [...query.keys()].some((k) => !['page', 'sort', 'status'].includes(k));
   return (
     <>
-      <PageHead title={title} action={role === 'farmer' && <ButtonLink to="/create-ad">List a crop</ButtonLink>} />
+      <Band crop="capsicum" title={title} action={role === 'farmer' && <ButtonLink to="/create-ad">List a crop</ButtonLink>}>
+        {{ farmer: 'Everything you have on sale, and where it stands.', buyer: 'Checked crops, straight from the people who grew them.', representative: 'Read each new listing before buyers see it.' }[role || 'buyer']}
+      </Band>
       <div className="filters">
         <label className="search">
           <Search size={18} aria-hidden="true" /><span className="sr-only">Search by crop or place</span>

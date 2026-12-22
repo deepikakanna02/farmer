@@ -67,7 +67,7 @@ export default function OfferCard({ offer, onChange, showCrop = true }: Props) {
   };
 
   return (
-    <article className="offer">
+    <article className="offer" data-turn={myTurn || undefined}>
       {showCrop && offer.adId && <Link className="offer-crop" to={`/ads/${offer.adId._id}`} aria-label={`Open the ${offer.adId.cropName} listing`}><CropPicture ad={offer.adId} /></Link>}
       <div className="offer-main">
         <header>

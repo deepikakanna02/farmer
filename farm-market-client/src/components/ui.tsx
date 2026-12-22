@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, X } from 'lucide-react';
-import { cropArt } from '../lib/cropArt';
+import { cropImage, cropLook } from '../lib/crops';
 import { toastStore } from '../lib/toast';
 import { photoUrl } from '../services/api';
 import type { Ad } from '../types';
@@ -55,16 +55,6 @@ export const Empty = ({ title, children, action }: { title: string; children?: R
   </div>
 );
 
-export const PageHead = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
-  <header className="page-head">
-    <div>
-      <h1>{title}</h1>
-      {children && <p>{children}</p>}
-    </div>
-    {action}
-  </header>
-);
-
 const TONES: Record<string, string> = {
   waiting: 'wait', pending: 'wait', countered: 'wait', applied: 'wait', confirmed: 'wait', dispatched: 'move', reviewed: 'move',
   verified: 'good', accepted: 'good', delivered: 'good', paid: 'good',
@@ -74,13 +64,24 @@ export const Badge = ({ status, children }: { status: string; children?: ReactNo
   <span className={`badge badge-${TONES[status] || 'off'}`}>{children || (status === 'rejected' && 'Sent back') || status[0].toUpperCase() + status.slice(1)}</span>
 );
 
-export function CropPicture({ ad, className = '', eager }: { ad: Pick<Ad, 'cropName'> & { images?: string[] }; className?: string; eager?: boolean }) {
+export function CropPicture({ ad, eager, decorative }: { ad: Pick<Ad, 'cropName'> & { images?: string[] }; eager?: boolean; decorative?: boolean }) {
   const photo = ad.images?.[0];
   return (
     <img
-      className={`crop-picture ${className}`} width={400} height={300} loading={eager || !photo ? undefined : 'lazy'}
-      src={photo ? photoUrl(photo) : cropArt(ad.cropName)} alt={photo ? `${ad.cropName}, photo from the farmer` : ''}
+      className="crop-picture" width={400} height={500} loading={eager ? undefined : 'lazy'} sizes="(max-width: 760px) 92vw, 400px"
+      {...(photo ? { src: photoUrl(photo) } : cropImage(ad.cropName))} alt={photo && !decorative ? `${ad.cropName}, photo from the farmer` : ''}
     />
+  );
+}
+
+/** The picture of a listing on its pastel. A studio picture gives way to a full crate of the crop on hover, a farmer's photo stays. */
+export function CropTile({ ad }: { ad: Pick<Ad, 'cropName'> & { images?: string[] } }) {
+  const { tint, tile } = cropLook(ad.cropName);
+  return (
+    <span className="crop-tile" style={{ background: tint }}>
+      {!ad.images?.[0] && tile && <img src={tile} width={720} height={900} loading="lazy" alt="" />}
+      <CropPicture ad={ad} />
+    </span>
   );
 }
 

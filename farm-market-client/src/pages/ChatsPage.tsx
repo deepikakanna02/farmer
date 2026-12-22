@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import Conversation from '../components/Conversation';
+import { Turning } from '../components/Band';
 import { Empty, ErrorNote, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ago } from '../lib/format';
@@ -43,7 +44,7 @@ export default function ChatsPage() {
       </section>
       {conversationId
         ? <Conversation key={conversationId} id={conversationId} onMessage={onMessage} />
-        : <div className="chat-none"><Empty title="Pick a chat">Messages arrive here as they are sent.</Empty></div>}
+        : <div className="chat-none" data-crop="capsicum"><Turning crop="capsicum" /><Empty title="Pick a chat">Messages arrive here as they are sent.</Empty></div>}
     </div>
   );
 }
