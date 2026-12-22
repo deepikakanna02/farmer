@@ -11,7 +11,7 @@ export default defineConfig({
     coverage: {
       include: ['src/**/*.{ts,tsx}'],
       // The canvas and the scroll animations need a real browser. Playwright covers those pages.
-      exclude: ['src/test/**', 'src/main.tsx', 'src/components/FieldCanvas.tsx', 'src/lib/landingMotion.ts'],
+      exclude: ['src/test/**', 'src/main.tsx', 'src/lib/landingMotion.ts'],
       thresholds: { statements: 86, branches: 75, functions: 84, lines: 88 },
     },
   },

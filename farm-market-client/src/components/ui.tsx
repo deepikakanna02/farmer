@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, X } from 'lucide-react';
-import { cropArt } from '../lib/cropArt';
+import { cropImage } from '../lib/crops';
 import { toastStore } from '../lib/toast';
 import { photoUrl } from '../services/api';
 import type { Ad } from '../types';
@@ -78,8 +78,8 @@ export function CropPicture({ ad, className = '', eager }: { ad: Pick<Ad, 'cropN
   const photo = ad.images?.[0];
   return (
     <img
-      className={`crop-picture ${className}`} width={400} height={300} loading={eager || !photo ? undefined : 'lazy'}
-      src={photo ? photoUrl(photo) : cropArt(ad.cropName)} alt={photo ? `${ad.cropName}, photo from the farmer` : ''}
+      className={`crop-picture ${className}`} width={400} height={500} loading={eager ? undefined : 'lazy'} sizes="(max-width: 760px) 92vw, 400px"
+      {...(photo ? { src: photoUrl(photo) } : cropImage(ad.cropName))} alt={photo ? `${ad.cropName}, photo from the farmer` : ''}
     />
   );
 }

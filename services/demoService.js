@@ -43,7 +43,10 @@ const LISTINGS = [
     ['farmer3', 'Turmeric', 700, 118, 'Armoor', 'Nizamabad', 'Telangana', 'verified', 'Double-polished fingers, curcumin around 3.5 percent.'],
     ['farmer3', 'Banana', 2200, 19, 'Tadipatri', 'Anantapur', 'Andhra Pradesh', 'verified', 'Grand Naine, cut at 75 percent maturity for transport.'],
     ['farmer3', 'Groundnut', 1300, 66, 'Dharmavaram', 'Sri Sathya Sai', 'Andhra Pradesh', 'verified', 'Bold kernels, hand-sorted, sun-dried to 8 percent moisture.'],
-    ['farmer3', 'Red onion', 2500, 23, 'Kurnool', 'Kurnool', 'Andhra Pradesh', 'verified', 'Kharif onion, 45 to 55 mm, in 50 kg mesh bags.']
+    ['farmer3', 'Red onion', 2500, 23, 'Kurnool', 'Kurnool', 'Andhra Pradesh', 'verified', 'Kharif onion, 45 to 55 mm, in 50 kg mesh bags.'],
+    ['farmer', 'Brinjal', 700, 32, 'Jamner', 'Jalgaon', 'Maharashtra', 'verified', 'Bharta type, 250 to 350 g each, cut with the cap on. Packed in 15 kg crates.'],
+    ['farmer2', 'Carrot', 1800, 29, 'Rai', 'Sonipat', 'Haryana', 'verified', 'Washed and graded, tops trimmed, in 25 kg bags.'],
+    ['farmer3', 'Capsicum', 500, 48, 'Kuppam', 'Chittoor', 'Andhra Pradesh', 'verified', 'Green, four-lobed, thick walls. Packed in 10 kg boxes.']
 ];
 
 // listing, buyer, kg, price, days ago, status

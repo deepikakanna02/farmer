@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import { Button, ErrorNote, Field } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +15,8 @@ const ROLES: { role: Role; label: string; text: string }[] = [
 
 export default function RegisterPage() {
   const { user, register } = useAuth();
+  // Filled in when someone starts from the form on the front page.
+  const { state } = useLocation() as { state: { email?: string } | null };
   const [role, setRole] = useState<Role>('buyer');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ export default function RegisterPage() {
           ))}
         </fieldset>
         <Field label="Full name" name="name" autoComplete="name" maxLength={80} required />
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={state?.email} required />
         <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} hint="At least 8 characters" required />
         <Field label="Phone (optional)" name="contactNumber" type="tel" autoComplete="tel" hint="Shared only with someone you have an order or offer with" />
         {role === 'representative' && <Field label="Invite code" name="inviteCode" hint="From your Farm Trade coordinator" />}

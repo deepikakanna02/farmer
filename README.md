@@ -27,6 +27,7 @@ The API runs on a free plan that sleeps when nobody uses it, so the first click 
 - **Orders that cannot oversell.** Accepting an offer reserves the stock in one atomic database update.
 - **Live updates.** Offers, orders, reviews, applications and messages arrive over Socket.io, and the open page refreshes itself.
 - **Payment.** Razorpay checkout where the server sets the amount and checks the signature. It is switched off in the demo because it needs merchant keys.
+- **A front page you play by scrolling.** A vegetable turns and drops from section to section, a crate of tomatoes tips into another, and four crops can be swapped in.
 - **Accessible.** Works by keyboard, respects reduced motion, and every page is checked with axe at phone and desktop size.
 
 ## Architecture
@@ -70,7 +71,7 @@ flowchart LR
 - **10 buyers accepting 100 kg each of a 500 kg crop at the same moment:** exactly 5 succeed.
 - **On the live site:** Lighthouse mobile 99 / 100 / 100 / 100, desktop 100 in all four.
 
-Load tests ran on one 4-core machine with server, database and clients together, so they contain no network delay. Lighthouse numbers are medians of 3 runs. Web coverage leaves out two animation files that need a real browser. Method and full tables: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). What was broken at the start and how it was fixed: [docs/AUDIT.md](docs/AUDIT.md).
+Load tests ran on one 4-core machine with server, database and clients together, so they contain no network delay. Lighthouse numbers are medians of 3 runs. Web coverage leaves out the animation file, which needs a real browser. Method and full tables: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). What was broken at the start and how it was fixed: [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Tech stack
 
@@ -81,7 +82,8 @@ Load tests ran on one 4-core machine with server, database and clients together,
 | Live updates | Socket.io 4 | Rooms, acknowledgements and reconnects, with a fallback when WebSockets are blocked |
 | Login | JWT, bcrypt | The same token works for REST and sockets |
 | Web | React 19, TypeScript, Vite 8 | Typed, with pages loaded on demand |
-| Motion | GSAP, Lenis | Landing page only, loaded on first interaction |
+| Motion | GSAP, Lenis, a 2D canvas | Front page only. Scrolling plays rendered 3D frames, so no 3D engine is downloaded |
+| Pictures | Blender, from code in [`farm-market-client/art`](farm-market-client/art) | Every vegetable is an own 3D model, so there are no stock photos to license |
 | Tests | Jest, Vitest, Playwright, axe | Real MongoDB in API tests, real browsers for the full trade |
 | Operations | Docker, GitHub Actions, Prometheus metrics | The same images run locally, in CI and live |
 
