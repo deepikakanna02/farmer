@@ -31,4 +31,13 @@ const verifiedAd = async (overrides) => {
     return { farmer, rep, ad };
 };
 
-module.exports = { app, request, as, adBody, verifiedAd };
+/** A verified listing with an accepted offer, so an order exists. */
+const confirmedOrder = async ({ quantity = 100, price = 55.5 } = {}) => {
+    const setup = await verifiedAd();
+    const buyer = await as('buyer');
+    const offer = (await buyer.post('/api/offers', { adId: setup.ad._id, offerPrice: price, quantity })).body.data;
+    const { order } = (await setup.farmer.put(`/api/offers/${offer._id}/respond`, { action: 'accept' })).body.data;
+    return { ...setup, buyer, offer, order };
+};
+
+module.exports = { app, request, as, adBody, verifiedAd, confirmedOrder };

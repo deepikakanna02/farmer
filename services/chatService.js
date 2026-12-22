@@ -2,6 +2,14 @@ const Chat = require('../models/Chat');
 const User = require('../models/User');
 const Advertisement = require('../models/Advertisement');
 const { ApiError } = require('../utils/http');
+const { notifyMessage, userRoom } = require('./notificationService');
+
+/** True when this person has the chat open somewhere, so a notification would only be noise. */
+const isReading = (io, userId, chatId) => {
+    const rooms = io?.sockets.adapter.rooms;
+    const reading = rooms?.get(String(chatId));
+    return Boolean(reading) && [...(rooms.get(userRoom(userId)) || [])].some((socketId) => reading.has(socketId));
+};
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -70,6 +78,8 @@ const sendMessage = async (io, user, chatId, rawText) => {
         timestamp: saved.timestamp
     };
     io?.to(String(chat._id)).emit('receiveMessage', message);
+    const away = chat.participants.filter((id) => !id.equals(user._id) && !isReading(io, id, chat._id));
+    await Promise.all(away.map((id) => notifyMessage(io, id, chat._id, user.name)));
     return message;
 };
 

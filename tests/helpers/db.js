@@ -7,8 +7,10 @@ beforeAll(async () => {
         // The driver loads "os" with import(), which Jest's sandbox does not support, so hand it over.
         runtimeAdapters: { os }
     });
+    // Start clean: indexes from an earlier version of the code would otherwise stay.
+    await mongoose.connection.dropDatabase();
     // Build unique indexes before any test relies on them.
-    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+    await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()));
 });
 
 afterEach(async () => {

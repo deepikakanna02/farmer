@@ -63,14 +63,14 @@ describe('who can see a listing', () => {
         expect((await rep.get(`/api/ads/${_id}`)).status).toBe(200);
         expect((await buyer.get(`/api/ads/${_id}`)).status).toBe(404);
         expect((await other.get(`/api/ads/${_id}`)).status).toBe(404);
-        expect((await buyer.get('/api/ads')).body.data).toHaveLength(0);
+        expect((await buyer.get('/api/ads')).body.data.items).toHaveLength(0);
     });
 
     test('a verified listing reaches buyers without anyone\'s email', async () => {
         const { ad } = await verifiedAd();
         const buyer = await as('buyer');
         const list = await buyer.get('/api/ads');
-        expect(list.body.data).toHaveLength(1);
+        expect(list.body.data.items).toHaveLength(1);
         expect(JSON.stringify(list.body)).not.toContain('@example.com');
         expect((await buyer.get(`/api/ads/${ad._id}`)).status).toBe(200);
     });
@@ -89,4 +89,96 @@ describe('verifying', () => {
         expect((await rep.put(`/api/ads/${ad._id}/verify`)).status).toBe(409);
         expect((await rep.put('/api/ads/64b000000000000000000000/verify')).status).toBe(404);
     });
+});
+
+describe('search', () => {
+    let buyer;
+    const find = async (query) => (await buyer.get(`/api/ads?${query}`)).body.data;
+    const crops = async (query) => (await find(query)).items.map((ad) => ad.cropName);
+
+    beforeEach(async () => {
+        const [farmer, rep] = [await as('farmer'), await as('representative')];
+        buyer = await as('buyer');
+        for (const [cropName, pricePerKg, state] of [['Tomato', 24, 'Maharashtra'], ['Red onion', 21, 'Maharashtra'], ['Basmati rice', 92, 'Haryana']]) {
+            const ad = (await farmer.post('/api/ads', adBody({ cropName, pricePerKg, state }))).body.data;
+            await rep.put(`/api/ads/${ad._id}/verify`);
+        }
+    });
+
+    test('finds crops and places by the start of a word, in any letter case', async () => {
+        expect(await crops('q=TOM')).toEqual(['Tomato']);
+        expect(await crops('q=onion%20maha')).toEqual(['Red onion']);
+        expect(await crops('q=mato')).toEqual([]);
+        expect(await crops('q=.*')).toHaveLength(3);
+        expect((await buyer.get('/api/ads?q[$ne]=x')).status).toBe(400);
+    });
+
+    test('filters by state and price, and sorts', async () => {
+        expect(await crops('state=Haryana')).toEqual(['Basmati rice']);
+        expect(await crops('minPrice=22&maxPrice=50')).toEqual(['Tomato']);
+        expect(await crops('sort=price-low')).toEqual(['Red onion', 'Tomato', 'Basmati rice']);
+        expect((await buyer.get('/api/ads?sort=random')).status).toBe(400);
+        expect((await buyer.get('/api/ads/states')).body.data).toEqual(['Haryana', 'Maharashtra']);
+    });
+
+    test('returns pages of 12', async () => {
+        const Advertisement = require('../models/Advertisement');
+        const base = adBody();
+        await Advertisement.create(Array.from({ length: 11 }, (_, i) => ({
+            ...base, cropName: `Crop ${i}`, isVerified: true, farmerId: buyer.id,
+            farmLocation: { village: 'V', district: 'D', state: 'S' }
+        })));
+        expect(await find('page=1')).toMatchObject({ total: 14, pages: 2, page: 1 });
+        expect((await find('page=2')).items).toHaveLength(2);
+    });
+});
+
+describe('managing a listing', () => {
+    test('a farmer changes price and stock without losing the verification', async () => {
+        const { farmer, ad } = await verifiedAd();
+        const res = await farmer.patch(`/api/ads/${ad._id}`, { pricePerKg: 70, availableQuantity: 200 });
+        expect(res.body.data).toMatchObject({ pricePerKg: 70, availableQuantity: 200, isVerified: true });
+    });
+
+    test('new wording has to be verified again', async () => {
+        const { farmer, ad } = await verifiedAd();
+        expect((await farmer.patch(`/api/ads/${ad._id}`, { description: 'Now organic!' })).body.data.isVerified).toBe(false);
+    });
+
+    test('closing a listing hides it from buyers', async () => {
+        const { farmer, ad } = await verifiedAd();
+        const buyer = await as('buyer');
+        await farmer.patch(`/api/ads/${ad._id}`, { isActive: false });
+        expect((await buyer.get(`/api/ads/${ad._id}`)).status).toBe(404);
+        expect((await farmer.get('/api/ads?status=closed')).body.data.total).toBe(1);
+    });
+
+    test('only the owner can change it, and only the allowed fields', async () => {
+        const { farmer, ad } = await verifiedAd();
+        expect((await (await as('farmer')).patch(`/api/ads/${ad._id}`, { pricePerKg: 1 })).status).toBe(404);
+        expect((await farmer.patch(`/api/ads/${ad._id}`, { isVerified: true })).status).toBe(400);
+        expect((await farmer.patch(`/api/ads/${ad._id}`, { availableQuantity: -1 })).status).toBe(400);
+    });
+
+    test('a rejected listing carries the reason, and goes back in the queue once fixed', async () => {
+        const [farmer, rep] = [await as('farmer'), await as('representative')];
+        const { _id } = (await farmer.post('/api/ads', adBody())).body.data;
+        expect((await rep.put(`/api/ads/${_id}/reject`, {})).status).toBe(400);
+        await rep.put(`/api/ads/${_id}/reject`, { reason: 'Add the grade' });
+        expect((await farmer.get(`/api/ads/${_id}`)).body.data.rejectionReason).toBe('Add the grade');
+        expect((await rep.get('/api/ads?status=waiting')).body.data.total).toBe(0);
+        await farmer.patch(`/api/ads/${_id}`, { description: 'Grade A, long grain.' });
+        expect((await rep.get('/api/ads?status=waiting')).body.data.total).toBe(1);
+        expect((await rep.put(`/api/ads/${_id}/verify`)).status).toBe(200);
+    });
+});
+
+test('price insight compares with other verified listings of the same crop', async () => {
+    const { ad } = await verifiedAd({ cropName: 'Tomato', pricePerKg: 30 });
+    await verifiedAd({ cropName: 'tomato ', pricePerKg: 20 });
+    await verifiedAd({ cropName: 'Tomato', pricePerKg: 25 });
+    await (await as('farmer')).post('/api/ads', adBody({ cropName: 'Tomato', pricePerKg: 999 }));
+    const buyer = await as('buyer');
+    const { market } = (await buyer.get(`/api/ads/${ad._id}`)).body.data;
+    expect(market).toEqual({ average: 22.5, lowest: 20, highest: 25, listings: 2 });
 });

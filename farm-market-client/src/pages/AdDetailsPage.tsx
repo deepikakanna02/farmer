@@ -24,6 +24,7 @@ function AdDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [offerPrice, setOfferPrice] = useState('');
+  const [quantity, setQuantity] = useState('');
   const [sendingOffer, setSendingOffer] = useState(false);
   const [offerMessage, setOfferMessage] = useState('');
   const [offerSuccess, setOfferSuccess] = useState(false);
@@ -48,12 +49,12 @@ function AdDetailsPage() {
 
   const onSendOffer = async () => {
     setOfferMessage(''); setOfferSuccess(false);
-    if (!id || !offerPrice || Number(offerPrice) <= 0) {
-      setOfferMessage('Enter a valid offer price'); return;
+    if (!id || !(Number(offerPrice) > 0) || !(Number(quantity) > 0)) {
+      setOfferMessage('Enter a price and a quantity'); return;
     }
     setSendingOffer(true);
     try {
-      await api.post('/api/offers', { adId: id, offerPrice: Number(offerPrice) });
+      await api.post('/api/offers', { adId: id, offerPrice: Number(offerPrice), quantity: Number(quantity) });
       setOfferMessage('Offer sent successfully. The farmer can now accept or reject it.');
       setOfferSuccess(true); setOfferPrice('');
     } catch (err) {
@@ -158,6 +159,11 @@ function AdDetailsPage() {
               value={offerPrice}
               onChange={(e) => setOfferPrice(e.target.value)}
             />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="offer-quantity">Quantity (kg)</label>
+            <input id="offer-quantity" className="form-input" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
           </div>
 
           <button className="primary-btn" type="button" onClick={onSendOffer} disabled={sendingOffer || !user}>

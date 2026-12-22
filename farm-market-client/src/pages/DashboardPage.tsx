@@ -42,7 +42,7 @@ function DashboardPage() {
           api.get('/api/ads'),
           api.get('/api/chat'),
         ]);
-        setAds(adsRes.data?.data || []);
+        setAds(adsRes.data?.data?.items || []);
         setChats(chatsRes.data?.data || []);
       } catch (err) {
         setError(errorMessage(err, 'Failed to load dashboard data'));

@@ -5,7 +5,8 @@ const text = (field, label, max = 200) => body(field)
     .trim().notEmpty().withMessage(`${label} is required`).bail()
     .isLength({ max }).withMessage(`${label} must be ${max} characters or fewer`);
 
-const positive = (field, label, max) => body(field)
+/** A number above 0. With `when`, it is only checked if that other check passes. */
+const positive = (field, label, max, when) => (when ? body(field).if(when) : body(field))
     .not().isArray().withMessage(`${label} must be a number`).bail()
     .isFloat({ gt: 0, max }).withMessage(`${label} must be more than 0 and at most ${max}`).bail()
     .toFloat();

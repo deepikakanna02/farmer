@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { env } = require('../config/env');
 const { sendPasswordResetEmail } = require('../utils/emailService');
+const { demoEnabled, demoUser } = require('../services/demoService');
 const { ApiError, asyncHandler, ok } = require('../utils/http');
 
 const session = (user) => ({
@@ -50,9 +51,21 @@ exports.login = asyncHandler(async (req, res) => {
     return ok(res, session(user), 'Logged in');
 });
 
+exports.me = asyncHandler(async (req, res) => {
+    const { _id, name, email, role } = req.user;
+    ok(res, { _id, name, email, role });
+});
+
+exports.demoLogin = asyncHandler(async (req, res) => {
+    const user = demoEnabled() && await demoUser(req.body.role);
+    if (!user) throw new ApiError(404, 'The demo is switched off');
+    return ok(res, session(user), 'Logged in to the demo');
+});
+
 exports.forgotPassword = asyncHandler(async (req, res) => {
     const user = await User.findOne(byEmail(req));
-    if (user) {
+    // Demo accounts are shared, so nobody may take one over.
+    if (user && !user.isDemo) {
         const token = crypto.randomBytes(32).toString('hex');
         // Only the hash is stored, so a database leak does not expose working links.
         user.resetPasswordToken = sha256(token);

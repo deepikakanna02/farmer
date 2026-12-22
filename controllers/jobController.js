@@ -1,5 +1,6 @@
 const Job = require('../models/Job');
 const JobApplication = require('../models/JobApplication');
+const { notify } = require('../services/notificationService');
 const { ApiError, asyncHandler, ok } = require('../utils/http');
 
 exports.createJob = asyncHandler(async (req, res) => {
@@ -20,12 +21,14 @@ exports.getJobById = asyncHandler(async (req, res) => {
 });
 
 exports.applyForJob = asyncHandler(async (req, res) => {
-    if (!(await Job.exists({ _id: req.params.id }))) throw new ApiError(404, 'Job not found');
+    const job = await Job.findById(req.params.id);
+    if (!job) throw new ApiError(404, 'Job not found');
     // The unique index on (job, applicant) decides, so a double click cannot create two applications.
     const application = await JobApplication.create({ jobId: req.params.id, applicantId: req.user._id })
         .catch((err) => {
             throw err.code === 11000 ? new ApiError(409, 'You have already applied for this job') : err;
         });
+    await notify(req.app.get('socketio'), job.createdBy, { type: 'job', link: '/jobs', text: `${req.user.name} applied for ${job.title}` });
     ok(res, application, 'Application sent', 201);
 });
 
@@ -52,8 +55,11 @@ exports.getMyApplications = asyncHandler(async (req, res) => {
 exports.updateApplicationStatus = asyncHandler(async (req, res) => {
     const application = await JobApplication.findById(req.params.applicationId);
     if (!application) throw new ApiError(404, 'Application not found');
-    await ownedJob(application.jobId, req.user);
+    const job = await ownedJob(application.jobId, req.user);
     application.status = req.body.status;
     await application.save();
+    await notify(req.app.get('socketio'), application.applicantId, {
+        type: 'job', link: '/jobs', text: `Your application for ${job.title} was ${application.status}`
+    });
     ok(res, application, `Application marked as ${application.status}`);
 });
