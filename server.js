@@ -1,60 +1,39 @@
 require('dotenv').config();
 const http = require('http');
 const mongoose = require('mongoose');
-const { Server } = require('socket.io');
 const app = require('./app');
 const connectDB = require('./config/db');
+const { assertEnv } = require('./config/env');
+const createSockets = require('./sockets');
 
-const PORT = process.env.PORT || 5000;
-const server = http.createServer(app);
+const start = async () => {
+    assertEnv();
+    await connectDB();
 
-// Initialize Socket.io
-const io = new Server(server, {
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  }
-});
+    const server = http.createServer(app);
+    const io = createSockets(server);
+    app.set('socketio', io);
 
-app.set('socketio', io); // Make it accessible in endpoints
+    const port = process.env.PORT || 5000;
+    server.listen(port, () => console.log(`Farm Trade API listening on port ${port}`));
 
-io.on('connection', (socket) => {
-  console.log('✅ A user connected:', socket.id);
-
-  socket.on('joinChat', (conversationId) => {
-    socket.join(conversationId);
-    console.log(`User joined chat: ${conversationId}`);
-  });
-
-  socket.on('sendMessage', (data) => {
-    // Expected data format: { conversationId, senderId, text }
-    io.to(data.conversationId).emit('receiveMessage', data);
-  });
-
-  socket.on('disconnect', () => {
-    console.log('❌ User disconnected:', socket.id);
-  });
-});
-
-const gracefulShutdown = async (signal) => {
-  console.log(`🔌 Received ${signal}. Disconnecting from MongoDB...`);
-  await mongoose.connection.close();
-  server.close(() => {
-    console.log("👋 Server stopped gracefully.");
-    process.exit(0);
-  });
+    let stopping = false;
+    const shutdown = async (signal) => {
+        if (stopping) return;
+        stopping = true;
+        console.log(`${signal} received, shutting down`);
+        // Do not wait forever on a stuck connection.
+        setTimeout(() => process.exit(1), 10000).unref();
+        // Stop taking requests first, then close the database they were using.
+        await io.close();
+        await mongoose.connection.close();
+        process.exit(0);
+    };
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
 };
 
-if (process.env.NODE_ENV !== "test") {
-  (async () => {
-    await connectDB();
-    server.listen(PORT, () => {
-      console.log(`🚀 Server running at http://localhost:${PORT}`);
-    });
-  })();
-}
-
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-
-module.exports = { server, connectDB, gracefulShutdown };
+start().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 type Job = {
@@ -13,7 +13,7 @@ type Job = {
 };
 
 type Application = {
-  jobId: string;
+  jobId: string | { _id: string };
   status: string;
 };
 
@@ -37,14 +37,14 @@ function JobBoardPage() {
       setLoading(true);
       setError('');
       try {
-        const [jobsRes, appsRes] = await Promise.allSettled([
+        const [jobsRes, appsRes] = await Promise.all([
           api.get('/api/jobs'),
           api.get('/api/jobs/my-applications'),
         ]);
-        if (jobsRes.status === 'fulfilled') setJobs(jobsRes.value.data?.data || []);
-        if (appsRes.status === 'fulfilled') setMyApplications(appsRes.value.data?.data || []);
-      } catch (err: any) {
-        setError('Failed to load job board');
+        setJobs(jobsRes.data?.data || []);
+        setMyApplications(appsRes.data?.data || []);
+      } catch (err) {
+        setError(errorMessage(err, 'Could not load the job board'));
       } finally {
         setLoading(false);
       }
@@ -53,7 +53,7 @@ function JobBoardPage() {
   }, []);
 
   const hasApplied = (jobId: string) =>
-    myApplications.some((a: any) => (a.jobId?._id || a.jobId) === jobId);
+    myApplications.some((a) => a.jobId && (typeof a.jobId === 'string' ? a.jobId : a.jobId._id) === jobId);
 
   const onApply = async (jobId: string) => {
     setApplyingId(jobId);
@@ -61,8 +61,8 @@ function JobBoardPage() {
       await api.post(`/api/jobs/${jobId}/apply`);
       setMyApplications((prev) => [...prev, { jobId, status: 'applied' }]);
       setFeedback((prev) => ({ ...prev, [jobId]: 'Application submitted!' }));
-    } catch (err: any) {
-      setFeedback((prev) => ({ ...prev, [jobId]: err?.response?.data?.message || 'Failed to apply' }));
+    } catch (err) {
+      setFeedback((prev) => ({ ...prev, [jobId]: errorMessage(err, 'Failed to apply') }));
     } finally {
       setApplyingId('');
     }
@@ -80,8 +80,8 @@ function JobBoardPage() {
       setJobs((prev) => [res.data.data, ...prev]);
       setForm({ title: '', companyName: '', description: '', salary: '' });
       setShowForm(false);
-    } catch (err: any) {
-      setPostError(err?.response?.data?.message || 'Failed to post job');
+    } catch (err) {
+      setPostError(errorMessage(err, 'Failed to post job'));
     } finally {
       setPosting(false);
     }

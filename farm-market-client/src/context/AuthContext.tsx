@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import api from '../services/api';
+import api, { SESSION_EXPIRED } from '../services/api';
+import { closeSocket } from '../lib/socket';
 
-type User = {
+export type User = {
   _id: string;
   name: string;
   email: string;
@@ -19,53 +20,58 @@ type AuthContextType = {
     password: string;
     role: string;
     contactNumber?: string;
+    inviteCode?: string;
   }) => Promise<void>;
   logout: () => void;
 };
+
+/** Broken or half-written storage must not stop the app from opening. */
+function storedUser(): User | null {
+  try {
+    return JSON.parse(localStorage.getItem('user') || 'null');
+  } catch {
+    return null;
+  }
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
-  const [user, setUser] = useState<User | null>(() => {
-    const raw = localStorage.getItem('user');
-    return raw ? JSON.parse(raw) : null;
-  });
+  const [user, setUser] = useState<User | null>(storedUser);
 
-  const saveAuth = (nextToken: string, nextUser: User) => {
-    setToken(nextToken);
-    setUser(nextUser);
+  const saveAuth = useCallback(({ token: nextToken, ...nextUser }: User & { token: string }) => {
     localStorage.setItem('token', nextToken);
     localStorage.setItem('user', JSON.stringify(nextUser));
-  };
+    setToken(nextToken);
+    setUser(nextUser);
+  }, []);
 
-  const login = async (email: string, password: string) => {
-    const response = await api.post('/api/auth/login', { email, password });
-    const payload = response.data?.data;
-    saveAuth(payload.token, payload);
-  };
-
-  const register = async (payload: {
-    name: string;
-    email: string;
-    password: string;
-    role: string;
-    contactNumber?: string;
-  }) => {
-    await api.post('/api/auth/register', payload);
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
+  const logout = useCallback(() => {
+    closeSocket();
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-  };
+    setToken(null);
+    setUser(null);
+  }, []);
 
-  const value = useMemo(
-    () => ({ user, token, login, register, logout }),
-    [user, token]
-  );
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED, logout);
+    return () => window.removeEventListener(SESSION_EXPIRED, logout);
+  }, [logout]);
+
+  const value = useMemo<AuthContextType>(() => ({
+    user,
+    token,
+    logout,
+    login: async (email, password) => {
+      saveAuth((await api.post('/api/auth/login', { email, password })).data.data);
+    },
+    // Signing up already returns a token, so nobody has to type their password twice.
+    register: async (payload) => {
+      saveAuth((await api.post('/api/auth/register', payload)).data.data);
+    },
+  }), [user, token, logout, saveAuth]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,4 +1,7 @@
 const nodemailer = require('nodemailer');
+const { env } = require('../config/env');
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
  * Creates a transporter.
@@ -18,9 +21,11 @@ const createTransporter = async () => {
         });
     }
 
+    if (env.isProduction) throw new Error('SMTP is not configured');
+
     // Ethereal fallback: creates a fresh test account each time
     const testAccount = await nodemailer.createTestAccount();
-    console.log('📧 Ethereal test account created:', testAccount.user);
+    console.log('Ethereal test account created:', testAccount.user);
 
     return nodemailer.createTransport({
         host: 'smtp.ethereal.email',
@@ -42,21 +47,21 @@ const createTransporter = async () => {
 const sendPasswordResetEmail = async (toEmail, name, token) => {
     const transporter = await createTransporter();
 
-    const resetUrl = `http://localhost:5173/reset-password/${token}`;
+    const resetUrl = `${env.clientUrls[0]}/reset-password/${token}`;
 
     const mailOptions = {
-        from: process.env.SMTP_FROM || '"Farm Market" <noreply@farmmarket.com>',
+        from: process.env.SMTP_FROM || '"Farm Trade" <noreply@farmtrade.com>',
         to: toEmail,
-        subject: 'Password Reset Request – Farm Market',
+        subject: 'Password Reset Request – Farm Trade',
         html: `
             <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #FAF6F0; border-radius: 12px; overflow: hidden;">
                 <div style="background: #2D1F0E; padding: 28px 32px;">
-                    <h1 style="color: #F0C98A; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">Farm Market</h1>
+                    <h1 style="color: #F0C98A; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">Farm Trade</h1>
                 </div>
                 <div style="padding: 36px 32px;">
-                    <h2 style="color: #2D1F0E; font-size: 20px; margin-bottom: 12px;">Hi ${name},</h2>
+                    <h2 style="color: #2D1F0E; font-size: 20px; margin-bottom: 12px;">Hi ${escapeHtml(name)},</h2>
                     <p style="color: #7A5C3A; font-size: 15px; line-height: 1.7; margin-bottom: 20px;">
-                        We received a request to reset your password for your Farm Market account.
+                        We received a request to reset your password for your Farm Trade account.
                         Click the button below to set a new password.
                     </p>
                     <a href="${resetUrl}" style="display: inline-block; background: #C17B2F; color: #fff; text-decoration: none; padding: 13px 28px; border-radius: 50px; font-weight: 700; font-size: 15px; margin-bottom: 24px;">
@@ -81,13 +86,7 @@ const sendPasswordResetEmail = async (toEmail, name, token) => {
     // For Ethereal: log the preview URL so you can see the email in browser
     const previewUrl = nodemailer.getTestMessageUrl(info);
     if (previewUrl) {
-        console.log('');
-        console.log('=================================================');
-        console.log('📧 PASSWORD RESET EMAIL SENT (Ethereal preview)');
-        console.log('   Preview URL:', previewUrl);
-        console.log('   Open this URL to see the email in your browser');
-        console.log('=================================================');
-        console.log('');
+        console.log('Password reset email preview:', previewUrl);
     }
 
     return info;

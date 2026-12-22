@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import api, { errorMessage, photoUrl } from '../services/api';
 
 type Ad = {
   _id: string;
@@ -9,6 +9,7 @@ type Ad = {
   quantity: number;
   pricePerKg: number;
   isVerified?: boolean;
+  images?: string[];
   farmLocation?: { village?: string; district?: string; state?: string };
   farmerId?: string | { _id: string; name?: string };
 };
@@ -37,14 +38,14 @@ function DashboardPage() {
       setLoading(true);
       setError('');
       try {
-        const [adsRes, chatsRes] = await Promise.allSettled([
+        const [adsRes, chatsRes] = await Promise.all([
           api.get('/api/ads'),
           api.get('/api/chat'),
         ]);
-        if (adsRes.status === 'fulfilled') setAds(adsRes.value.data?.data || []);
-        if (chatsRes.status === 'fulfilled') setChats(chatsRes.value.data?.data || []);
-      } catch (err: any) {
-        setError(err?.response?.data?.message || 'Failed to load dashboard data');
+        setAds(adsRes.data?.data || []);
+        setChats(chatsRes.data?.data || []);
+      } catch (err) {
+        setError(errorMessage(err, 'Failed to load dashboard data'));
       } finally {
         setLoading(false);
       }
@@ -59,8 +60,8 @@ function DashboardPage() {
     try {
       await api.put(`/api/ads/${adId}/verify`);
       setAds((prev) => prev.map((ad) => (ad._id === adId ? { ...ad, isVerified: true } : ad)));
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to verify ad');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to verify ad'));
     } finally {
       setVerifyingId('');
     }
@@ -143,6 +144,7 @@ function DashboardPage() {
                       : <span className="pending-badge">Pending</span>
                     }
                   </div>
+                  {!!ad.images?.length && <img src={photoUrl(ad.images[0])} alt={ad.cropName} loading="lazy" style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 8 }} />}
                   <p>Quantity: <strong>{ad.quantity} kg</strong></p>
                   <p className="ad-price">Rs. {ad.pricePerKg} / kg</p>
                   {ad.farmLocation && (

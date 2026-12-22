@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 
 function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -18,8 +18,8 @@ function ForgotPasswordPage() {
     try {
       await api.post('/api/auth/forgot-password', { email: email.trim() });
       setSent(true);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
+    } catch (err) {
+      setError(errorMessage(err, 'Something went wrong. Please try again.'));
     } finally {
       setSubmitting(false);
     }

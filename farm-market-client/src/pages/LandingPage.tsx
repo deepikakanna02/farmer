@@ -11,7 +11,7 @@ function LandingPage() {
     <div>
       {/* HERO */}
       <section className="landing-hero">
-        <div className="hero-badge">India's Trusted Farm Marketplace</div>
+        <div className="hero-badge">India's Trusted Farm Tradeplace</div>
         <h1 className="hero-title">
           Connecting Farmers<br />to <span>Better Markets</span>
         </h1>
@@ -25,25 +25,10 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* STATS */}
-      <div className="stats-strip">
-        {[
-          { number: '5,000+', label: 'Active Farmers' },
-          { number: '12,000+', label: 'Ads Listed' },
-          { number: '98%', label: 'Verified Produce' },
-          { number: '24 States', label: 'Across India' },
-        ].map((s) => (
-          <div className="stat-item" key={s.label}>
-            <span className="stat-number">{s.number}</span>
-            <div className="stat-label">{s.label}</div>
-          </div>
-        ))}
-      </div>
-
       {/* FEATURES */}
       <section className="section">
         <div className="section-center">
-          <span className="section-tag">Why Farm Market?</span>
+          <span className="section-tag">Why Farm Trade?</span>
           <h2 className="section-title">Everything You Need, In One Place</h2>
           <p className="section-subtitle">
             Built for every role in the agricultural value chain — from farm to table.
@@ -78,8 +63,8 @@ function LandingPage() {
             },
             {
               d: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z',
-              title: 'Pan-India Coverage',
-              desc: 'From village to district to state, our platform covers farms across 24 states with growing reach.',
+              title: 'Farm Location',
+              desc: 'Every listing shows its village, district and state, so buyers know where the crop was grown.',
             },
           ].map((f) => (
             <div className="feature-card" key={f.title}>
@@ -121,7 +106,7 @@ function LandingPage() {
           </h2>
           <p className="section-subtitle" style={{ color: 'rgba(245,230,204,0.7)', margin: '16px auto 32px' }}>
             Whether you're a farmer with fresh produce or a buyer looking for quality crops,
-            Farm Market is where it happens.
+            Farm Trade is where it happens.
           </p>
           <div className="hero-cta">
             <Link to="/register" className="btn-primary">Join for Free</Link>
@@ -136,7 +121,7 @@ function LandingPage() {
       <footer className="landing-footer">
         <div className="footer-grid">
           <div>
-            <div className="footer-brand-name">Farm Market</div>
+            <div className="footer-brand-name">Farm Trade</div>
             <p className="footer-brand-desc">
               India's trusted agricultural marketplace — connecting farmers, buyers, and field
               representatives for transparent and fair farm produce trade.
@@ -153,14 +138,14 @@ function LandingPage() {
           <div>
             <div className="footer-heading">Roles</div>
             <ul className="footer-links">
-              <li><a href="#">For Farmers</a></li>
-              <li><a href="#">For Buyers</a></li>
-              <li><a href="#">For Representatives</a></li>
+              <li><Link to="/register">For Farmers</Link></li>
+              <li><Link to="/register">For Buyers</Link></li>
+              <li><Link to="/register">For Representatives</Link></li>
             </ul>
           </div>
         </div>
         <div className="footer-bottom">
-          &copy; {new Date().getFullYear()} Farm Market. Built for India's farmers.
+          &copy; {new Date().getFullYear()} Farm Trade. Built for India's farmers.
         </div>
       </footer>
     </div>
