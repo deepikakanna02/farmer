@@ -7,4 +7,6 @@ const jobApplicationSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
 });
 
+jobApplicationSchema.index({ jobId: 1, applicantId: 1 }, { unique: true });
+
 module.exports = mongoose.model('JobApplication', jobApplicationSchema);

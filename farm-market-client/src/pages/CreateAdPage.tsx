@@ -1,23 +1,30 @@
 import { useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 
-type FormData = {
+type AdForm = {
   cropName: string; quantity: string; pricePerKg: string;
   harvestTime: string; village: string; district: string;
   state: string; description: string;
 };
 
-const initialState: FormData = {
+const initialState: AdForm = {
   cropName: '', quantity: '', pricePerKg: '',
   harvestTime: '', village: '', district: '',
   state: '', description: '',
 };
 
+const SectionLabel = ({ text }: { text: string }) => (
+  <p style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: 2, marginTop: 10 }}>
+    {text}
+  </p>
+);
+
 function CreateAdPage() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<FormData>(initialState);
+  const [formData, setFormData] = useState<AdForm>(initialState);
+  const [photos, setPhotos] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -32,31 +39,20 @@ function CreateAdPage() {
     if (Object.values(formData).some((v) => !v.trim())) {
       setError('All fields are required'); return;
     }
+    if (photos.length > 4) { setError('You can add up to 4 photos'); return; }
     setSubmitting(true);
     try {
-      await api.post('/api/ads', {
-        cropName: formData.cropName,
-        quantity: Number(formData.quantity),
-        pricePerKg: Number(formData.pricePerKg),
-        harvestTime: formData.harvestTime,
-        village: formData.village,
-        district: formData.district,
-        state: formData.state,
-        description: formData.description,
-      });
+      const body = new FormData();
+      Object.entries(formData).forEach(([key, value]) => body.append(key, value));
+      photos.forEach((photo) => body.append('images', photo));
+      await api.post('/api/ads', body);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to create advertisement');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to create advertisement'));
     } finally {
       setSubmitting(false);
     }
   };
-
-  const SectionLabel = ({ text }: { text: string }) => (
-    <p style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: 2, marginTop: 10 }}>
-      {text}
-    </p>
-  );
 
   return (
     <div className="form-page" style={{ alignItems: 'flex-start', paddingTop: 40 }}>
@@ -112,6 +108,11 @@ function CreateAdPage() {
         <div className="form-group">
           <label className="form-label" htmlFor="description">Description</label>
           <textarea id="description" className="form-input" name="description" placeholder="Describe the quality, farming method, or anything buyers should know..." value={formData.description} onChange={onChange} rows={4} required />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="photos">Photos (up to 4, 5 MB each)</label>
+          <input id="photos" className="form-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setPhotos([...(e.target.files || [])])} />
         </div>
 
         {error && <p className="form-error">{error}</p>}

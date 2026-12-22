@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 type Offer = {
@@ -25,8 +25,8 @@ function OffersPage() {
       try {
         const res = await api.get('/api/offers/my');
         setOffers(res.data?.data || []);
-      } catch (err: any) {
-        setError(err?.response?.data?.message || 'Failed to load offers');
+      } catch (err) {
+        setError(errorMessage(err, 'Failed to load offers'));
       } finally {
         setLoading(false);
       }
@@ -41,8 +41,8 @@ function OffersPage() {
       const updated: Offer = res.data?.data;
       setOffers((prev) => prev.map((o) => (o._id === offerId ? { ...o, status: updated.status } : o)));
       setFeedback((prev) => ({ ...prev, [offerId]: action === 'accept' ? 'Offer accepted!' : 'Offer rejected.' }));
-    } catch (err: any) {
-      setFeedback((prev) => ({ ...prev, [offerId]: err?.response?.data?.message || 'Failed to respond' }));
+    } catch (err) {
+      setFeedback((prev) => ({ ...prev, [offerId]: errorMessage(err, 'Failed to respond') }));
     } finally {
       setRespondingId('');
     }

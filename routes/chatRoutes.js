@@ -1,11 +1,18 @@
-const express = require('express');
-const router = express.Router();
+const router = require('express').Router();
+const { body } = require('express-validator');
+const validate = require('../middleware/validate');
 const { protect } = require('../middleware/auth');
+const { mongoId, bodyId } = require('../validators');
 const { createOrGetChat, getChat, addMessage, getUserChats } = require('../controllers/chatController');
 
-router.get('/', protect, getUserChats);           // GET /api/chat  → my conversations list
-router.post('/', protect, createOrGetChat);        // POST /api/chat → create or get chat
-router.get('/:conversationId', protect, getChat);  // GET /api/chat/:id → get single chat
-router.post('/message', protect, addMessage);      // POST /api/chat/message → send message
+router.use(protect);
+
+router.get('/', getUserChats);
+router.post('/', validate(
+    bodyId('otherUserId', 'The other person'),
+    body('adId').optional({ values: 'falsy' }).isString().bail().isMongoId().withMessage('Invalid listing id')
+), createOrGetChat);
+router.post('/message', validate(bodyId('conversationId', 'Conversation id')), addMessage);
+router.get('/:conversationId', validate(mongoId('conversationId', 'conversation id')), getChat);
 
 module.exports = router;

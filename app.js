@@ -1,66 +1,54 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
-const rateLimit = require('express-rate-limit');
-const path = require('path');
-const fs = require('fs');
+const { default: helmet } = require('helmet');
+const mongoose = require('mongoose');
+const { rateLimit } = require('express-rate-limit');
+const { env } = require('./config/env');
+const { notFound, errorHandler } = require('./middleware/errors');
 
 const app = express();
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir);
-}
+// Hosts such as Render put one proxy in front; without this every visitor shares one rate limit.
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
-// Middleware
-app.use(express.json());
-app.use('/uploads', express.static(uploadsDir));
+app.use(helmet());
+app.use(cors({ origin: env.clientUrls }));
+app.use(express.json({ limit: '100kb' }));
 
-// CORS Configuration
-app.use(cors({
-  origin: '*', // Allows all origins for development
-  credentials: true
+// Photos uploaded before they moved to the database. "sandbox" stops an old HTML upload from running scripts.
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+    setHeaders: (res) => res.set({
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cross-Origin-Resource-Policy': 'cross-origin'
+    })
 }));
 
-// Rate Limiting
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: { error: 'Too many requests. Please try again later.' }
-});
-app.use('/api', apiLimiter);
-
-// Import Routes
-const authRoutes = require('./routes/authRoutes');
-const adRoutes = require('./routes/adRoutes');
-const paymentRoutes = require('./routes/paymentRoutes');
-const offerRoutes = require('./routes/offerRoutes');
-const jobRoutes = require('./routes/jobRoutes');
-const chatRoutes = require('./routes/chatRoutes');
-
-// API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/ads', adRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/offers', offerRoutes);
-app.use('/api/jobs', jobRoutes);
-app.use('/api/chat', chatRoutes);
-app.get('/api/test', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'Backend working'
-  });
+const limiter = (limit, message) => rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => env.isTest && process.env.TEST_RATE_LIMIT !== 'on',
+    message: { success: false, message, data: null }
 });
 
-// 404 Middleware
-app.use((req, res) => {
-  res.status(404).json({ error: 'Endpoint Not Found' });
+app.get('/api/health', (req, res) => {
+    const db = mongoose.connection.readyState === 1;
+    res.status(db ? 200 : 503).json({ status: db ? 'healthy' : 'unhealthy', db, uptime: Math.round(process.uptime()) });
 });
+app.use('/api/images', require('./routes/imageRoutes'));
 
-// Global Error Handling Middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: err.message || 'Internal Server Error' });
-});
+app.use('/api', limiter(1000, 'Too many requests. Please wait a few minutes.'));
+app.use('/api/auth', limiter(30, 'Too many attempts. Please wait a few minutes.'), require('./routes/authRoutes'));
+app.use('/api/ads', require('./routes/adRoutes'));
+app.use('/api/payments', require('./routes/paymentRoutes'));
+app.use('/api/offers', require('./routes/offerRoutes'));
+app.use('/api/jobs', require('./routes/jobRoutes'));
+app.use('/api/chat', require('./routes/chatRoutes'));
+
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;

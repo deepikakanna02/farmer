@@ -1,93 +1,59 @@
 const Offer = require('../models/Offer');
 const Advertisement = require('../models/Advertisement');
+const { ApiError, asyncHandler, ok } = require('../utils/http');
 
-exports.createOffer = async (req, res) => {
-    try {
-        if (!req.body || Object.keys(req.body).length === 0) {
-            return res.status(400).json({ success: false, message: 'Request body is required', data: null });
-        }
+exports.createOffer = asyncHandler(async (req, res) => {
+    const { adId, offerPrice } = req.body;
+    if (!(await Advertisement.exists({ _id: adId, isVerified: true }))) throw new ApiError(404, 'Listing not found');
+    const offer = await Offer.create({ adId, buyerId: req.user._id, offerPrice }).catch((err) => {
+        throw err.code === 11000
+            ? new ApiError(409, 'You already have an open offer on this listing')
+            : err;
+    });
+    ok(res, offer, 'Offer sent to the farmer', 201);
+});
 
-        const { adId, offerPrice } = req.body;
-        if (!adId || offerPrice === undefined || offerPrice === null) {
-            return res.status(400).json({ success: false, message: 'adId and offerPrice are required', data: null });
-        }
-
-        if (req.user.role !== 'buyer') {
-            return res.status(403).json({ success: false, message: 'Only buyers can make offers', data: null });
-        }
-
-        const offer = await Offer.create({
-            adId,
-            buyerId: req.user._id,
-            offerPrice
-        });
-
-        return res.status(201).json({ success: true, message: 'Offer created successfully', data: offer });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
+exports.getOffersForAd = asyncHandler(async (req, res) => {
+    const ad = await Advertisement.findById(req.params.adId).select('farmerId');
+    if (!ad) throw new ApiError(404, 'Listing not found');
+    // The farmer sees every offer on their listing. A buyer sees only their own, never a rival's price or contact details.
+    const filter = { adId: ad._id };
+    if (!ad.farmerId.equals(req.user._id)) {
+        if (req.user.role !== 'buyer') throw new ApiError(403, 'Only the farmer who owns this listing can see its offers');
+        filter.buyerId = req.user._id;
     }
-};
+    ok(res, await Offer.find(filter).sort({ createdAt: -1 }).populate('buyerId', 'name email contactNumber'));
+});
 
-exports.getOffersForAd = async (req, res) => {
-    try {
-        if (!req.params.adId) {
-            return res.status(400).json({ success: false, message: 'adId is required', data: null });
-        }
+exports.getMyOffers = asyncHandler(async (req, res) => {
+    // Buyers see the offers they made, farmers the offers on their listings.
+    /** @type {any} */
+    const filter = req.user.role === 'farmer'
+        ? { adId: { $in: await Advertisement.distinct('_id', { farmerId: req.user._id }) } }
+        : { buyerId: req.user._id };
+    ok(res, await Offer.find(filter)
+        .sort({ createdAt: -1 })
+        .populate({
+            path: 'adId',
+            select: 'cropName pricePerKg farmLocation farmerId',
+            populate: { path: 'farmerId', select: 'name' }
+        })
+        .populate('buyerId', 'name email contactNumber'));
+});
 
-        const offers = await Offer.find({ adId: req.params.adId })
-            .populate('buyerId', 'name email contactNumber');
-
-        return res.status(200).json({ success: true, message: 'Offers fetched successfully', data: offers });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
+exports.respondToOffer = asyncHandler(async (req, res) => {
+    /** @type {any} */
+    const offer = await Offer.findById(req.params.id).populate('adId', 'farmerId');
+    if (!offer?.adId) throw new ApiError(404, 'Offer not found');
+    if (!offer.adId.farmerId.equals(req.user._id)) {
+        throw new ApiError(403, 'Only the farmer who owns this listing can answer its offers');
     }
-};
-
-exports.getMyOffers = async (req, res) => {
-    try {
-        // For buyers: offers they made. For farmers: offers on their ads.
-        let offers = [];
-        if (req.user.role === 'buyer') {
-            offers = await Offer.find({ buyerId: req.user._id })
-                .populate('adId', 'cropName pricePerKg farmLocation');
-        } else if (req.user.role === 'farmer') {
-            const myAds = await Advertisement.find({ farmerId: req.user._id }).select('_id');
-            const adIds = myAds.map((a) => a._id);
-            offers = await Offer.find({ adId: { $in: adIds } })
-                .populate('adId', 'cropName pricePerKg')
-                .populate('buyerId', 'name email contactNumber');
-        }
-
-        return res.status(200).json({ success: true, message: 'Offers fetched successfully', data: offers });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
-    }
-};
-
-exports.respondToOffer = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { action } = req.body; // 'accept' or 'reject'
-
-        if (!['accept', 'reject'].includes(action)) {
-            return res.status(400).json({ success: false, message: "action must be 'accept' or 'reject'", data: null });
-        }
-
-        const offer = await Offer.findById(id).populate('adId');
-        if (!offer) {
-            return res.status(404).json({ success: false, message: 'Offer not found', data: null });
-        }
-
-        // Only the farmer who owns the ad can respond
-        if (req.user.role !== 'farmer' || offer.adId.farmerId.toString() !== req.user._id.toString()) {
-            return res.status(403).json({ success: false, message: 'Only the farmer who owns this ad can respond to offers', data: null });
-        }
-
-        offer.status = action === 'accept' ? 'accepted' : 'rejected';
-        await offer.save();
-
-        return res.status(200).json({ success: true, message: `Offer ${offer.status}`, data: offer });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
-    }
-};
+    // Matching on "pending" in the update means an answered offer can never be flipped.
+    const updated = await Offer.findOneAndUpdate(
+        { _id: offer._id, status: 'pending' },
+        { status: req.body.action === 'accept' ? 'accepted' : 'rejected' },
+        { returnDocument: 'after' }
+    );
+    if (!updated) throw new ApiError(409, `This offer was already ${offer.status}`);
+    ok(res, updated, `Offer ${updated.status}`);
+});

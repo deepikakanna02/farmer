@@ -1,9 +1,8 @@
 module.exports = {
-  testEnvironment: "node",  // Setting test environment to Node.js
-  setupFilesAfterEnv: ["<rootDir>/tests/setup.js"],  // Path to the setup file
-  modulePathIgnorePatterns: ["<rootDir>/node_modules/"],  // Ignore node_modules directory
+    testEnvironment: 'node',
+    roots: ['<rootDir>/tests'],
+    setupFiles: ['<rootDir>/tests/helpers/env.js'],
+    setupFilesAfterEnv: ['<rootDir>/tests/helpers/db.js'],
+    testTimeout: 15000,
+    collectCoverageFrom: ['app.js', '{config,controllers,middleware,models,routes,services,sockets,utils,validators}/**/*.js']
 };
-
-
-
-  

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
+/** Needs a login, and one of `roles` when given. After login people return to the page they asked for. */
+function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const { user, token } = useAuth();
+  const location = useLocation();
 
-  if (!user || !token) {
-    return <Navigate to="/login" replace />;
-  }
-
+  if (!user || !token) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/home" replace />;
   return <>{children}</>;
 }
 

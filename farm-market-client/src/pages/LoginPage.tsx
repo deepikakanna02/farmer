@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { errorMessage } from '../services/api';
 
 function LoginPage() {
-  const navigate = useNavigate();
-  const { login } = useAuth();
+  const from: string = useLocation().state?.from || '/home';
+  const { user, login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -21,19 +22,20 @@ function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      navigate('/home');
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Login failed. Please check your credentials.');
+    } catch (err) {
+      setError(errorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setSubmitting(false);
     }
   };
 
+  if (user) return <Navigate to={from} replace />;
+
   return (
     <div className="form-page">
       <form className="form-card" onSubmit={onSubmit}>
         <h2>Sign In</h2>
-        <p className="form-desc">Welcome back to Farm Market</p>
+        <p className="form-desc">Welcome back to Farm Trade</p>
 
         <div className="form-group">
           <label className="form-label" htmlFor="login-email">Email Address</label>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 
 function ResetPasswordPage() {
   const { token } = useParams<{ token: string }>();
@@ -16,8 +16,8 @@ function ResetPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters'); return;
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters'); return;
     }
     if (password !== confirmPassword) {
       setError('Passwords do not match'); return;
@@ -31,8 +31,8 @@ function ResetPasswordPage() {
       await api.post(`/api/auth/reset-password/${token}`, { password });
       setDone(true);
       setTimeout(() => navigate('/login'), 3000);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Reset failed. The link may have expired.');
+    } catch (err) {
+      setError(errorMessage(err, 'Reset failed. The link may have expired.'));
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +103,7 @@ function ResetPasswordPage() {
         {password.length > 0 && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             {[1, 2, 3, 4].map((level) => {
-              const strength = password.length < 6 ? 1 : password.length < 8 ? 2 : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 4 : 3;
+              const strength = password.length < 8 ? 1 : password.length < 8 ? 2 : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 4 : 3;
               return (
                 <div key={level} style={{
                   height: 4, flex: 1, borderRadius: 4,
@@ -115,7 +115,7 @@ function ResetPasswordPage() {
               );
             })}
             <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-              {password.length < 6 ? 'Too short' : password.length < 8 ? 'Weak' : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 'Strong' : 'Fair'}
+              {password.length < 8 ? 'Too short' : password.length < 8 ? 'Weak' : /[A-Z]/.test(password) && /[0-9]/.test(password) ? 'Strong' : 'Fair'}
             </span>
           </div>
         )}

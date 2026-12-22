@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import api, { errorMessage, photoUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 type Ad = {
@@ -12,7 +12,7 @@ type Ad = {
   description: string;
   farmLocation?: { village?: string; district?: string; state?: string };
   isVerified?: boolean;
-  verifiedBy?: string | null;
+  images?: string[];
   farmerId?: { _id: string; name: string } | string;
 };
 
@@ -37,8 +37,8 @@ function AdDetailsPage() {
       try {
         const response = await api.get(`/api/ads/${id}`);
         setAd(response.data?.data || null);
-      } catch (err: any) {
-        setError(err?.response?.data?.message || 'Failed to fetch ad details');
+      } catch (err) {
+        setError(errorMessage(err, 'Failed to fetch ad details'));
       } finally {
         setLoading(false);
       }
@@ -54,10 +54,10 @@ function AdDetailsPage() {
     setSendingOffer(true);
     try {
       await api.post('/api/offers', { adId: id, offerPrice: Number(offerPrice) });
-      setOfferMessage('Offer sent successfully. The farmer will be notified.');
+      setOfferMessage('Offer sent successfully. The farmer can now accept or reject it.');
       setOfferSuccess(true); setOfferPrice('');
-    } catch (err: any) {
-      setOfferMessage(err?.response?.data?.message || 'Failed to send offer');
+    } catch (err) {
+      setOfferMessage(errorMessage(err, 'Failed to send offer'));
     } finally {
       setSendingOffer(false);
     }
@@ -70,8 +70,8 @@ function AdDetailsPage() {
       const res = await api.post('/api/chat', { otherUserId: farmerId, adId: id });
       const chatId = res.data?.data?._id;
       if (chatId) navigate(`/chat/${chatId}`);
-    } catch (err: any) {
-      setChatError(err?.response?.data?.message || 'Could not start chat');
+    } catch (err) {
+      setChatError(errorMessage(err, 'Could not start chat'));
     } finally {
       setStartingChat(false);
     }
@@ -90,11 +90,17 @@ function AdDetailsPage() {
       <div className="ad-detail-card">
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
           <h1 className="ad-detail-title">{ad.cropName}</h1>
-          {ad.isVerified || ad.verifiedBy
+          {ad.isVerified
             ? <span className="verified-badge">Verified</span>
             : <span className="pending-badge">Pending Verification</span>
           }
         </div>
+
+        {!!ad.images?.length && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, margin: '16px 0' }}>
+            {ad.images.map((src, i) => <img key={src} src={photoUrl(src)} alt={`${ad.cropName}, photo ${i + 1}`} style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 8 }} />)}
+          </div>
+        )}
 
         <div className="ad-meta-grid">
           <div className="ad-meta-item">

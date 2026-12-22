@@ -2,8 +2,8 @@ const mongoose = require('mongoose');
 
 const adSchema = new mongoose.Schema({
     cropName: { type: String, required: true },
-    quantity: { type: Number, required: true },
-    pricePerKg: { type: Number, required: true },
+    quantity: { type: Number, required: true, min: 0 },
+    pricePerKg: { type: Number, required: true, min: 0 },
     harvestTime: { type: Date, required: true },
     farmLocation: {
         village: { type: String, required: true },

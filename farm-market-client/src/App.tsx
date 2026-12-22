@@ -27,7 +27,7 @@ function App() {
     <div className="app-shell">
       <nav className="top-nav">
         <Link to={user ? '/home' : '/'} className="nav-logo">
-          <span className="nav-logo-text">Farm Market</span>
+          <span className="nav-logo-text">Farm Trade</span>
         </Link>
 
         <div className="nav-links">
@@ -42,11 +42,13 @@ function App() {
               <NavLink to="/jobs" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
                 Jobs
               </NavLink>
+              {user.role !== 'representative' && (
+                <NavLink to="/my-offers" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+                  Offers
+                </NavLink>
+              )}
               {user.role === 'farmer' && (
                 <>
-                  <NavLink to="/my-offers" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
-                    Offers
-                  </NavLink>
                   <NavLink to="/create-ad" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
                     Post Ad
                   </NavLink>
@@ -79,12 +81,12 @@ function App() {
         <Route path="/home" element={<ProtectedRoute><div className="page-wrapper"><HomePage /></div></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><div className="page-wrapper"><DashboardPage /></div></ProtectedRoute>} />
         <Route path="/jobs" element={<ProtectedRoute><div className="page-wrapper"><JobBoardPage /></div></ProtectedRoute>} />
-        <Route path="/my-offers" element={<ProtectedRoute><div className="page-wrapper"><OffersPage /></div></ProtectedRoute>} />
+        <Route path="/my-offers" element={<ProtectedRoute roles={['buyer', 'farmer']}><div className="page-wrapper"><OffersPage /></div></ProtectedRoute>} />
         <Route path="/ads/:id" element={<ProtectedRoute><div className="page-wrapper"><AdDetailsPage /></div></ProtectedRoute>} />
-        <Route path="/create-ad" element={<ProtectedRoute><div className="page-wrapper"><CreateAdPage /></div></ProtectedRoute>} />
+        <Route path="/create-ad" element={<ProtectedRoute roles={['farmer']}><div className="page-wrapper"><CreateAdPage /></div></ProtectedRoute>} />
         <Route path="/chat/:conversationId" element={<ProtectedRoute><div className="page-wrapper"><ChatPage /></div></ProtectedRoute>} />
 
-        <Route path="*" element={<LandingPage />} />
+        <Route path="*" element={<div className="page-wrapper"><p className="home-state">This page does not exist. <Link className="link-text" to="/">Go to the home page</Link></p></div>} />
       </Routes>
     </div>
   );

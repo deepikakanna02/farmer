@@ -1,165 +1,79 @@
-const User = require('../models/User');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
+const User = require('../models/User');
+const { env } = require('../config/env');
 const { sendPasswordResetEmail } = require('../utils/emailService');
+const { ApiError, asyncHandler, ok } = require('../utils/http');
 
-const generateToken = (id, role) => {
-    return jwt.sign({ id, role }, process.env.JWT_SECRET || 'secretkey', { expiresIn: '30d' });
+const session = (user) => ({
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    token: jwt.sign({ id: user._id, role: user.role }, env.jwtSecret, { expiresIn: '7d' })
+});
+
+const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
+
+// Accounts made before emails were lower-cased still match on the exact spelling.
+const byEmail = (req) => ({ email: { $in: [req.body.email, req.emailAsTyped] } });
+
+// Compared against when the email is unknown, so both cases take the same time.
+const DUMMY_HASH = bcrypt.hashSync('no-such-user', 10);
+
+const sameCode = (given, expected) => {
+    const digest = (v) => crypto.createHash('sha256').update(String(v || '')).digest();
+    return crypto.timingSafeEqual(digest(given), digest(expected));
 };
 
-exports.register = async (req, res) => {
-    try {
-        if (!req.body || Object.keys(req.body).length === 0) {
-            return res.status(400).json({ success: false, message: 'Request body is required', data: null });
-        }
-
-        const { name, email, password, role, contactNumber } = req.body;
-
-        if (!name || !email || !password || !role) {
-            return res.status(400).json({ success: false, message: 'name, email, password and role are required', data: null });
-        }
-
-        if (!['farmer', 'buyer', 'representative'].includes(role)) {
-            return res.status(400).json({ success: false, message: 'Invalid role', data: null });
-        }
-
-        const userExists = await User.findOne({ email });
-        if (userExists) {
-            return res.status(400).json({ success: false, message: 'User already exists', data: null });
-        }
-
-        const user = await User.create({ name, email, password, role, contactNumber });
-
-        return res.status(201).json({
-            success: true,
-            message: 'User registered successfully',
-            data: {
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role,
-                token: generateToken(user._id, user.role)
-            }
-        });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
+/** Representatives verify listings, so the role cannot be open to anyone who asks for it. */
+const assertMayBeRepresentative = (inviteCode) => {
+    if (!env.repInviteCode && !env.isProduction) return;
+    if (!env.repInviteCode || !sameCode(inviteCode, env.repInviteCode)) {
+        throw new ApiError(403, 'A valid invite code is needed to join as a representative');
     }
 };
 
-exports.login = async (req, res) => {
-    try {
-        if (!req.body || Object.keys(req.body).length === 0) {
-            return res.status(400).json({ success: false, message: 'Request body is required', data: null });
-        }
+exports.register = asyncHandler(async (req, res) => {
+    const { name, email, password, role, contactNumber, inviteCode } = req.body;
+    if (role === 'representative') assertMayBeRepresentative(inviteCode);
+    if (await User.exists(byEmail(req))) throw new ApiError(409, 'An account with this email already exists');
+    const user = await User.create({ name, email, password, role, contactNumber });
+    return ok(res, session(user), 'Account created', 201);
+});
 
-        const { email, password } = req.body;
+exports.login = asyncHandler(async (req, res) => {
+    const user = await User.findOne(byEmail(req));
+    const matches = await bcrypt.compare(req.body.password, user?.password || DUMMY_HASH);
+    if (!user || !matches) throw new ApiError(401, 'Wrong email or password');
+    return ok(res, session(user), 'Logged in');
+});
 
-        if (!email || !password) {
-            return res.status(400).json({ success: false, message: 'email and password are required', data: null });
-        }
-
-        const user = await User.findOne({ email });
-        if (user && (await bcrypt.compare(password, user.password))) {
-            return res.status(200).json({
-                success: true,
-                message: 'Login successful',
-                data: {
-                    _id: user._id,
-                    name: user.name,
-                    email: user.email,
-                    role: user.role,
-                    token: generateToken(user._id, user.role)
-                }
-            });
-        }
-
-        return res.status(401).json({ success: false, message: 'Invalid email or password', data: null });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
-    }
-};
-
-// POST /api/auth/forgot-password
-exports.forgotPassword = async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email) {
-            return res.status(400).json({ success: false, message: 'Email is required', data: null });
-        }
-
-        const user = await User.findOne({ email });
-
-        // Always return success to prevent email enumeration attacks
-        if (!user) {
-            return res.status(200).json({
-                success: true,
-                message: 'If that email exists, a reset link has been sent.',
-                data: null
-            });
-        }
-
-        // Generate a secure random token
+exports.forgotPassword = asyncHandler(async (req, res) => {
+    const user = await User.findOne(byEmail(req));
+    if (user) {
         const token = crypto.randomBytes(32).toString('hex');
-        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-        // Store hashed token + expiry (1 hour) on user
-        user.resetPasswordToken = hashedToken;
-        user.resetPasswordExpires = Date.now() + 60 * 60 * 1000; // 1 hour
+        // Only the hash is stored, so a database leak does not expose working links.
+        user.resetPasswordToken = sha256(token);
+        user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
         await user.save({ validateBeforeSave: false });
-
-        // Send email (raw token goes in the URL, not the hashed one)
-        await sendPasswordResetEmail(user.email, user.name, token);
-
-        return res.status(200).json({
-            success: true,
-            message: 'If that email exists, a reset link has been sent.',
-            data: null
-        });
-    } catch (error) {
-        console.error('Forgot password error:', error.message);
-        return res.status(500).json({ success: false, message: error.message, data: null });
+        // Not awaited: a slow or failing mail server must not reveal that the account exists.
+        sendPasswordResetEmail(user.email, user.name, token)
+            .catch((err) => console.error('Could not send the reset email:', err.message));
     }
-};
+    return ok(res, null, 'If that email has an account, a reset link is on its way.');
+});
 
-// POST /api/auth/reset-password/:token
-exports.resetPassword = async (req, res) => {
-    try {
-        const { token } = req.params;
-        const { password } = req.body;
-
-        if (!token || !password) {
-            return res.status(400).json({ success: false, message: 'Token and new password are required', data: null });
-        }
-
-        if (password.length < 6) {
-            return res.status(400).json({ success: false, message: 'Password must be at least 6 characters', data: null });
-        }
-
-        // Hash the incoming token to compare with the stored hashed version
-        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-        const user = await User.findOne({
-            resetPasswordToken: hashedToken,
-            resetPasswordExpires: { $gt: Date.now() }
-        });
-
-        if (!user) {
-            return res.status(400).json({ success: false, message: 'Reset link is invalid or has expired', data: null });
-        }
-
-        // Update password and clear reset fields
-        user.password = password;
-        user.resetPasswordToken = null;
-        user.resetPasswordExpires = null;
-        await user.save();
-
-        return res.status(200).json({
-            success: true,
-            message: 'Password reset successfully. You can now log in.',
-            data: null
-        });
-    } catch (error) {
-        return res.status(500).json({ success: false, message: error.message, data: null });
-    }
-};
+exports.resetPassword = asyncHandler(async (req, res) => {
+    const user = await User.findOne({
+        resetPasswordToken: sha256(req.params.token),
+        resetPasswordExpires: { $gt: new Date() }
+    });
+    if (!user) throw new ApiError(400, 'This reset link is invalid or has expired');
+    user.password = req.body.password;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+    await user.save();
+    return ok(res, null, 'Password updated. You can log in now.');
+});

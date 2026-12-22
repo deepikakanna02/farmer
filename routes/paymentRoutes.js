@@ -1,63 +1,45 @@
-// routes/paymentRoutes.js
-const express = require('express');
-const router = express.Router();
-const Razorpay = require('razorpay');
+const router = require('express').Router();
 const crypto = require('crypto');
+const Razorpay = require('razorpay');
+const { body } = require('express-validator');
+const validate = require('../middleware/validate');
 const { protect } = require('../middleware/auth');
+const { positive } = require('../validators');
+const { ApiError, asyncHandler, ok } = require('../utils/http');
 
-const razorpay = (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
-    ? new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-    })
-    : null;
+const requireKeys = () => {
+    const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret } = process.env;
+    if (!keyId || !keySecret) throw new ApiError(503, 'Payments are not switched on');
+    return { keyId, keySecret };
+};
 
-// Initiate Payment
-router.post('/create-order', protect, async (req, res) => {
-    try {
-        if (!razorpay) {
-            return res.status(500).json({ error: 'Razorpay is not configured' });
-        }
+const requiredText = (field) => body(field).isString().notEmpty().withMessage(`${field} is required`);
 
-        const { amount, currency = 'INR' } = req.body;
+router.use(protect);
 
-        const options = {
-            amount: amount * 100, // Razorpay works with paise (1 INR = 100 paise)
-            currency,
-            receipt: `receipt_${Date.now()}`,
-            payment_capture: 1, // Automatically capture payment
-        };
+router.post('/create-order', validate(positive('amount', 'Amount', 1e7)), asyncHandler(async (req, res) => {
+    const { keyId, keySecret } = requireKeys();
+    const order = await new Razorpay({ key_id: keyId, key_secret: keySecret }).orders.create({
+        // Razorpay counts in paise and rejects fractions; 45.1 * 100 is 4510.000000000001 in floating point.
+        amount: Math.round(req.body.amount * 100),
+        currency: 'INR',
+        receipt: `receipt_${Date.now()}`
+    });
+    ok(res, { orderId: order.id, amount: order.amount, currency: order.currency }, 'Payment started', 201);
+}));
 
-        const order = await razorpay.orders.create(options);
-        res.status(201).json({ orderId: order.id, amount: order.amount, currency: order.currency });
-    } catch (error) {
-        console.error('❌ Error creating order:', error.message);
-        res.status(500).json({ error: 'Internal Server Error' });
+router.post('/verify-payment', validate(
+    requiredText('order_id'), requiredText('payment_id'), requiredText('signature')
+), asyncHandler(async (req, res) => {
+    const { keySecret } = requireKeys();
+    const { order_id: orderId, payment_id: paymentId, signature } = req.body;
+    const expected = crypto.createHmac('sha256', keySecret).update(`${orderId}|${paymentId}`).digest();
+    const given = Buffer.from(signature, 'hex');
+    // Constant-time comparison, so response time does not leak how much of the signature matched.
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+        throw new ApiError(400, 'Payment could not be verified');
     }
-});
-
-// Verify Payment
-router.post('/verify-payment', protect, (req, res) => {
-    try {
-        if (!process.env.RAZORPAY_KEY_SECRET) {
-            return res.status(500).json({ error: 'Razorpay is not configured' });
-        }
-
-        const { order_id, payment_id, signature } = req.body;
-
-        const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
-        hmac.update(`${order_id}|${payment_id}`);
-        const generatedSignature = hmac.digest('hex');
-
-        if (generatedSignature === signature) {
-            return res.status(200).json({ message: 'Payment verified successfully' });
-        } else {
-            return res.status(400).json({ error: 'Payment verification failed' });
-        }
-    } catch (error) {
-        console.error('❌ Payment verification error:', error.message);
-        res.status(500).json({ error: 'Internal Server Error' });
-    }
-});
+    ok(res, null, 'Payment verified');
+}));
 
 module.exports = router;

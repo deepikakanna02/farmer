@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { errorMessage } from '../services/api';
 
 function RegisterPage() {
-  const navigate = useNavigate();
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('buyer');
   const [contactNumber, setContactNumber] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -23,14 +24,15 @@ function RegisterPage() {
     }
     setSubmitting(true);
     try {
-      await register({ name, email, password, role, contactNumber });
-      navigate('/login');
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Registration failed. Please try again.');
+      await register({ name, email, password, role, contactNumber, inviteCode });
+    } catch (err) {
+      setError(errorMessage(err, 'Registration failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (user) return <Navigate to="/home" replace />;
 
   return (
     <div className="form-page">
@@ -71,7 +73,10 @@ function RegisterPage() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Create a strong password"
+            placeholder="At least 8 characters"
+            minLength={8}
+            maxLength={72}
+            autoComplete="new-password"
             required
           />
         </div>
@@ -100,6 +105,19 @@ function RegisterPage() {
             ))}
           </div>
         </div>
+
+        {role === 'representative' && (
+          <div className="form-group">
+            <label className="form-label" htmlFor="reg-invite">Invite code</label>
+            <input
+              id="reg-invite"
+              className="form-input"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="From your Farm Trade coordinator"
+            />
+          </div>
+        )}
 
         <div className="form-group">
           <label className="form-label" htmlFor="reg-contact">
