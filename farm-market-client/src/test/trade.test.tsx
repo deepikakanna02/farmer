@@ -204,12 +204,13 @@ describe('orders', () => {
   test('paying sends the signature to the server, and closing the window pays nothing', async () => {
     logInAs('buyer');
     data['/api/orders'] = [order];
-    data['/api/payments/config'] = { enabled: true };
+    data['/api/payments/config'] = { enabled: true, test: true };
     let options: { handler: (r: object) => void; modal: { ondismiss: () => void } } | undefined;
     vi.stubGlobal('Razorpay', class { constructor(o: typeof options) { options = o; } open() {} on() {} });
     vi.mocked(api.post).mockResolvedValue(reply({ keyId: 'k', razorpayOrderId: 'x', amount: 220000, currency: 'INR' }));
     openApp('/orders');
     const pay = await screen.findByRole('button', { name: 'Pay ₹2,200' });
+    expect(screen.getByText(/No real money moves/)).toBeInTheDocument();
     await userEvent.click(pay);
     await waitFor(() => expect(options).toBeDefined());
     await act(async () => options!.modal.ondismiss());

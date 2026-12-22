@@ -23,7 +23,11 @@ const requiredText = (field) => body(field).isString().notEmpty().withMessage(`$
 
 router.use(protect);
 
-router.get('/config', (req, res) => ok(res, { enabled: Boolean(keys()) }));
+// Test keys move no real money, and the page says so.
+router.get('/config', (req, res) => {
+    const found = keys();
+    ok(res, { enabled: Boolean(found), test: Boolean(found?.keyId.startsWith('rzp_test_')) });
+});
 
 router.post('/orders/:id', authorize('buyer'), validate(mongoId('id', 'order id')), asyncHandler(async (req, res) => {
     const { keyId, keySecret } = requireKeys();
@@ -36,6 +40,9 @@ router.post('/orders/:id', authorize('buyer'), validate(mongoId('id', 'order id'
         amount: Math.round(order.total * 100),
         currency: 'INR',
         receipt: String(order._id)
+    }).catch((err) => {
+        console.error('Razorpay refused the order:', err.error?.description || err.message || 'no answer');
+        throw new ApiError(502, 'The payment service did not accept this. Try again later.');
     });
     await Order.updateOne({ _id: order._id }, { razorpayOrderId: payment.id });
     ok(res, { keyId, razorpayOrderId: payment.id, amount: payment.amount, currency: payment.currency }, 'Payment started', 201);

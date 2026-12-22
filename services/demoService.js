@@ -117,7 +117,7 @@ const resetDemo = async (now = Date.now()) => {
     const accepted = await Offer.insertMany(PAST_ORDERS.map(([ad, buyer, kg, price, days]) => offer(ad, buyer, price, kg, 'accepted', days + 1)));
     await Order.insertMany(PAST_ORDERS.map(([ad, buyer, quantity, pricePerKg, days, status], i) => ({
         offerId: accepted[i]._id, adId: ads[ad]._id, buyerId: PEOPLE[buyer]._id, farmerId: ads[ad].farmerId,
-        cropName: ads[ad].cropName, quantity, pricePerKg, total: round2(quantity * pricePerKg), status, createdAt: ago(days)
+        cropName: ads[ad].cropName, quantity, pricePerKg, total: round2(quantity * pricePerKg), status, paymentStatus: status === 'delivered' ? 'paid' : 'unpaid', createdAt: ago(days)
     })));
     await Offer.insertMany([
         offer(0, 'buyer', 21, 300, 'pending', 0.3),
