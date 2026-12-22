@@ -1,32 +1,38 @@
-const nodemailer = require('nodemailer');
 const { sendPasswordResetEmail, canSendEmail } = require('../utils/emailService');
 
 const saved = { ...process.env };
-const sendMail = jest.fn(async () => ({ messageId: '1' }));
-beforeEach(() => {
-    jest.spyOn(nodemailer, 'createTransport').mockReturnValue(/** @type {any} */ ({ sendMail }));
-    jest.spyOn(nodemailer, 'createTestAccount').mockResolvedValue(/** @type {any} */ ({ user: 'test', pass: 'test' }));
-    jest.spyOn(nodemailer, 'getTestMessageUrl').mockReturnValue(false);
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-});
-afterEach(() => { process.env = { ...saved }; jest.restoreAllMocks(); sendMail.mockClear(); });
+let fetchSpy;
+beforeEach(() => { fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response('{"messageId":"1"}', { status: 201 })); });
+afterEach(() => { process.env = { ...saved }; jest.restoreAllMocks(); });
 
-test('sends the link through the configured mail server and escapes the name', async () => {
-    Object.assign(process.env, { SMTP_HOST: 'smtp.example.com', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_PORT: '465', SMTP_SECURE: 'true', CLIENT_URL: 'https://farm.example' });
-    await sendPasswordResetEmail('asha@example.com', '<img src=x>', 'abc123');
-    expect(nodemailer.createTransport).toHaveBeenCalledWith(expect.objectContaining({ host: 'smtp.example.com', port: 465, secure: true }));
-    const [mail] = /** @type {any} */ (sendMail.mock.calls[0]);
-    expect(mail.to).toBe('asha@example.com');
-    expect(mail.html).toContain('https://farm.example/reset-password/abc123');
-    expect(mail.html).not.toContain('<img');
+const withBrevo = () => Object.assign(process.env, { BREVO_API_KEY: 'key', EMAIL_FROM: 'farm@example.com', CLIENT_URL: 'https://farm.example' });
+
+test('sends the link through Brevo', async () => {
+    withBrevo();
+    await sendPasswordResetEmail('asha@example.com', 'abc123');
+    const [url, request] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect(request).toMatchObject({ method: 'POST', headers: { 'api-key': 'key' } });
+    const mail = JSON.parse(request.body);
+    expect(mail).toMatchObject({ sender: { email: 'farm@example.com' }, to: [{ email: 'asha@example.com' }] });
+    expect(mail.htmlContent).toContain('https://farm.example/reset-password/abc123');
 });
 
-test('uses a test inbox in development and refuses in production without settings', async () => {
-    delete process.env.SMTP_HOST;
-    await sendPasswordResetEmail('asha@example.com', 'Asha', 'abc');
-    expect(nodemailer.createTestAccount).toHaveBeenCalled();
+test('fails with the reason when Brevo refuses', async () => {
+    withBrevo();
+    fetchSpy.mockResolvedValue(new Response('{"code":"unauthorized","message":"Key not found"}', { status: 401 }));
+    await expect(sendPasswordResetEmail('asha@example.com', 'abc')).rejects.toThrow(/401.*Key not found/);
+});
+
+test('without settings, prints the link in development and refuses in production', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    await sendPasswordResetEmail('asha@example.com', 'abc');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('/reset-password/abc'));
     expect(canSendEmail()).toBe(true);
-    process.env.NODE_ENV = 'production';
+    Object.assign(process.env, { NODE_ENV: 'production', BREVO_API_KEY: 'key' });
     expect(canSendEmail()).toBe(false);
-    await expect(sendPasswordResetEmail('asha@example.com', 'Asha', 'abc')).rejects.toThrow('SMTP is not configured');
+    await expect(sendPasswordResetEmail('asha@example.com', 'abc')).rejects.toThrow('EMAIL_FROM');
+    process.env.EMAIL_FROM = 'farm@example.com';
+    expect(canSendEmail()).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
 });

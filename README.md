@@ -34,7 +34,7 @@ On a phone:
 - **Negotiation.** Either side can counter until someone accepts. Only the person whose turn it is can answer.
 - **Orders that cannot oversell.** Accepting an offer reserves the stock in one atomic database update.
 - **Live updates.** Offers, orders, reviews, applications and messages arrive over Socket.io, and the open page refreshes itself.
-- **Payment.** Razorpay checkout where the server sets the amount and checks the signature. It is switched off in the demo because it needs merchant keys.
+- **Payment.** Razorpay checkout where the server sets the amount and checks the signature. With Razorpay's free test keys, a buyer can try it without real money. Without keys the button is hidden.
 - **Pages you play by scrolling.** On the front page a vegetable turns and drops from section to section and a crate of tomatoes tips into another. Inside, every page has its own colour and its own turning vegetable.
 - **Accessible.** Works by keyboard, respects reduced motion, and every page is checked with axe at phone and desktop size.
 
@@ -52,7 +52,7 @@ flowchart LR
   services --> db[("MongoDB<br/>data and photos")]
   services -->|"notification, receiveMessage"| sockets
   api -.->|optional| razorpay["Razorpay"]
-  api -.->|optional| smtp["SMTP"]
+  api -.->|optional| brevo["Brevo email"]
 ```
 
 **What happens when an offer is accepted**
@@ -71,7 +71,7 @@ flowchart LR
 | Market page with 20,000 listings (p50) | 909 ms, 9 MB | **14.9 ms, 6 KB** |
 | Lighthouse mobile: performance / accessibility / best practices / SEO | 96 / 87 / 100 / 91 | **94 / 100 / 100 / 100** |
 | Lighthouse desktop, same order | 99 / 87 / 100 / 91 | **100 / 100 / 100 / 100** |
-| API tests | 0 could run | **98, covering 99% of lines** |
+| API tests | 0 could run | **101, covering 99% of lines** |
 | Web tests | 0 | **42, covering 90% of lines** |
 | Vulnerable production packages | 21 | **0** |
 
@@ -159,8 +159,8 @@ Socket events: `joinChat`, `leaveChat` and `sendMessage` from the client, `recei
 | `CLIENT_URL` | in production | Web address allowed to call the API |
 | `REP_INVITE_CODE` | in production | Code for signing up as a representative |
 | `DEMO_MODE` | no | `on` adds the demo logins and rebuilds their data at start |
-| `SMTP_*` | no | Sends password reset emails |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | no | Switches payment on |
+| `BREVO_API_KEY`, `EMAIL_FROM` | no | Sends password reset emails with [Brevo](https://www.brevo.com). `EMAIL_FROM` is a sender verified there |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | no | Switches payment on. Test keys (`rzp_test_`) move no real money |
 | `METRICS_TOKEN` | no | Opens `GET /metrics` for Prometheus |
 | `VITE_API_URL` | for the web build | Address of the API |
 
@@ -180,4 +180,4 @@ farm-market-client/                the web app, with its tests in src/test and e
 
 - The live demo keeps its database inside the container, so new accounts and data are lost when it restarts. Setting `MONGO_URI` to an Atlas database makes it permanent without other changes.
 - One server process. Several would need the Socket.io Redis adapter and a shared store for the rate limits.
-- Razorpay has been tested against a stand-in, not with real keys.
+- Brevo and Razorpay have been tested against stand-ins, not with real keys.

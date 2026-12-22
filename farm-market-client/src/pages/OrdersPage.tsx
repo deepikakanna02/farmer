@@ -88,7 +88,7 @@ function OrderCard({ order, role, canPay, onChange }: { order: Order; role: 'far
 export default function OrdersPage() {
   const { user } = useAuth();
   const { data, error, reload } = useApi<Order[]>('/api/orders', 'order');
-  const payments = useApi<{ enabled: boolean }>('/api/payments/config');
+  const payments = useApi<{ enabled: boolean; test?: boolean }>('/api/payments/config');
   const role = user?.role === 'farmer' ? 'farmer' : 'buyer';
   return (
     <>
@@ -97,6 +97,9 @@ export default function OrdersPage() {
       {!data && !error && <Skeletons className="stack-list" />}
       {data?.length === 0 && (
         <Empty title="No orders yet" action={<ButtonLink to="/my-offers">See your offers</ButtonLink>}>An order starts when an offer is accepted.</Empty>
+      )}
+      {role === 'buyer' && payments.data?.test && data?.some((o) => o.paymentStatus === 'unpaid' && o.status !== 'cancelled') && (
+        <p className="tip"><b>Payments are in test mode.</b> No real money moves. In the payment window choose Netbanking and any bank, then press Success.</p>
       )}
       <div className="stack-list">{data?.map((o) => <OrderCard key={o._id} order={o} role={role} canPay={Boolean(payments.data?.enabled)} onChange={reload} />)}</div>
     </>

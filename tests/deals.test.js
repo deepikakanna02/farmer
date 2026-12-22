@@ -148,13 +148,25 @@ describe('payments', () => {
         expect((await farmer.put(`/api/orders/${order._id}/status`, { status: 'cancelled' })).status).toBe(409);
     });
 
+    test('say so when Razorpay refuses, for example because of a wrong key', async () => {
+        const { buyer, order } = await confirmedOrder();
+        mockCreate.mockRejectedValue({ statusCode: 401, error: { description: 'Authentication failed' } });
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = await buyer.post(`/api/payments/orders/${order._id}`);
+        expect([res.status, res.body.message]).toEqual([502, expect.stringContaining('payment service')]);
+        expect(log).toHaveBeenCalledWith(expect.any(String), 'Authentication failed');
+        log.mockRestore();
+    });
+
     test('are for the buyer of the order, and can be switched off', async () => {
         const { buyer, farmer, order } = await confirmedOrder();
         expect((await (await as('buyer')).post(`/api/payments/orders/${order._id}`)).status).toBe(404);
         expect((await farmer.post(`/api/payments/orders/${order._id}`)).status).toBe(403);
-        expect((await buyer.get('/api/payments/config')).body.data).toEqual({ enabled: true });
+        expect((await buyer.get('/api/payments/config')).body.data).toEqual({ enabled: true, test: false });
+        process.env.RAZORPAY_KEY_ID = 'rzp_test_1';
+        expect((await buyer.get('/api/payments/config')).body.data).toEqual({ enabled: true, test: true });
         delete process.env.RAZORPAY_KEY_ID;
-        expect((await buyer.get('/api/payments/config')).body.data).toEqual({ enabled: false });
+        expect((await buyer.get('/api/payments/config')).body.data).toEqual({ enabled: false, test: false });
         expect((await buyer.post(`/api/payments/orders/${order._id}`)).status).toBe(503);
     });
 });

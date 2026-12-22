@@ -94,7 +94,7 @@ describe('password reset', () => {
     const askForLink = async () => {
         sendPasswordResetEmail.mockClear();
         const res = await post('/api/auth/forgot-password', { email: person.email });
-        return { res, token: sendPasswordResetEmail.mock.calls[0]?.[2] };
+        return { res, token: sendPasswordResetEmail.mock.calls[0]?.[1] };
     };
     beforeEach(() => post('/api/auth/register', person));
 
@@ -115,6 +115,15 @@ describe('password reset', () => {
         expect((await get()).status).toBe(401);
     });
 
+    test('sends one email, not many, when asked again and again', async () => {
+        const first = await askForLink();
+        const again = await askForLink();
+        expect(again.res.body).toEqual(first.res.body);
+        expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+        await User.updateOne({ email: person.email }, { resetPasswordExpires: new Date(Date.now() + 57 * 60 * 1000) });
+        expect((await askForLink()).token).toBeTruthy();
+    });
+
     test('an expired link is refused', async () => {
         const { token } = await askForLink();
         await User.updateOne({ email: person.email }, { resetPasswordExpires: new Date(Date.now() - 1) });
@@ -131,10 +140,12 @@ describe('password reset', () => {
 
     test('gives the same answer for unknown emails and when the mail server is down', async () => {
         const { res } = await askForLink();
+        await User.updateOne({ email: person.email }, { resetPasswordExpires: null });
         const unknown = await post('/api/auth/forgot-password', { email: 'nobody@example.com' });
-        sendPasswordResetEmail.mockRejectedValueOnce(new Error('smtp down'));
+        sendPasswordResetEmail.mockRejectedValueOnce(new Error('mail down'));
         const log = jest.spyOn(console, 'error').mockImplementation(() => {});
         const down = await post('/api/auth/forgot-password', { email: person.email });
+        expect(log).toHaveBeenCalled();
         log.mockRestore();
         expect(unknown.body).toEqual(res.body);
         expect(down.body).toEqual(res.body);
