@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { Toasts } from './components/ui';
@@ -7,6 +7,7 @@ import { LiveProvider } from './context/LiveContext';
 import { followPointer } from './lib/motion';
 
 // Visitors download the landing page only. Everything else loads when it is opened.
+const Lost = lazy(() => import('./pages/LostPage'));
 const Shell = lazy(() => import('./components/Shell'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -46,7 +47,7 @@ function App() {
             <Route path="/jobs" element={<JobBoardPage />} />
           </Route>
 
-          <Route path="*" element={<main className="lost"><h1>This page does not exist</h1><Link className="btn btn-solid" to="/">Go to the home page</Link></main>} />
+          <Route path="*" element={<Lost />} />
         </Routes>
       </Suspense>
       <Toasts />

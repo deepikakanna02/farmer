@@ -1,14 +1,21 @@
-"""PNG renders to WebP, in a large and a small size, for the web app."""
+"""PNG renders -> webp in the web app. Spin frames of one crop share one crop box so the vegetable does not jump."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os, glob
 from PIL import Image
 
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public")
+POOL = ThreadPoolExecutor(4)
 
 
 def save(im, p, q):
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    im.save(p, quality=q, method=6)
+
+    def go():
+        im.save(p + ".part", "WEBP", quality=q, method=5)
+        os.replace(p + ".part", p)
+
+    POOL.submit(go)
 
 
 def new(src, dst):
@@ -56,3 +63,5 @@ if os.path.exists("out/stall.png") and new("out/stall.png", A + "/stall.webp"):
     im = Image.open("out/stall.png").convert("RGB")
     save(im, A + "/stall.webp", 80)
     save(im.resize((900, 540), Image.LANCZOS), A + "/stall-s.webp", 78)
+
+POOL.shutdown()

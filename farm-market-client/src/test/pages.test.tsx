@@ -1,7 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { CropTile } from '../components/ui';
 import { cropImage } from '../lib/crops';
 import { Frames } from '../lib/frames';
 import api from '../services/api';
@@ -173,6 +174,7 @@ describe('pictures played by scrolling', () => {
     await vi.waitFor(() => expect(urls).toHaveLength(16));
     expect(urls.slice(0, 4)).toEqual(['0', '8', '4', '12']);
     await vi.waitFor(() => expect(at(frames, 15)).toBe('15'));
+    await vi.waitFor(() => expect(frames.done).toBe(true));
     expect([at(frames, 5), at(frames, 17), at(frames, -1), at(frames, 3)]).toEqual(['5', '1', '15', '4']);
     expect([at(frames, 99, false), at(frames, -4, false)]).toEqual(['15', '0']);
     frames.stop();
@@ -183,6 +185,20 @@ describe('pictures played by scrolling', () => {
 test('listings without a photo get the picture of their crop, or a leaf', () => {
   expect(cropImage('Alphonso Mango').src).toBe('/crops/mango-s.webp');
   expect(cropImage('Dragon fruit').src).toMatch(/^data:image/);
+});
+
+test('an address that does not exist leads back home', async () => {
+  openApp('/nope');
+  expect(await screen.findByText('This page does not exist.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/');
+});
+
+test('a listing without a photo shows the studio picture, one with a photo keeps it', () => {
+  const { container, rerender } = render(<CropTile ad={{ cropName: 'Red onion' }} />);
+  expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['/tiles/onion.webp', '/crops/onion-s.webp']);
+  rerender(<CropTile ad={{ cropName: 'Red onion', images: ['/api/images/1'] }} />);
+  expect(screen.getByAltText('Red onion, photo from the farmer')).toBeInTheDocument();
+  expect(container.querySelectorAll('img')).toHaveLength(1);
 });
 
 test('a slow answer is explained as the server waking up', async () => {

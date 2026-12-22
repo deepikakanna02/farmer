@@ -36,7 +36,7 @@ export default function RegisterPage() {
 
   if (user) return <Navigate to="/home" replace />;
   return (
-    <AuthLayout title="Create your account">
+    <AuthLayout crop="capsicum" title="Create your account">
       <form onSubmit={onSubmit} className="form">
         <fieldset className="choices">
           <legend>I am a</legend>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Logo } from './Shell';
 import '../styles/app.css';
 
-export default function AuthLayout({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+export default function AuthLayout({ title, lead, crop = 'tomato', children }: { title: string; lead?: string; crop?: string; children: ReactNode }) {
   return (
     <div className="auth">
       <div className="auth-form">
@@ -14,7 +14,7 @@ export default function AuthLayout({ title, lead, children }: { title: string; l
         </main>
       </div>
       <div className="auth-art" aria-hidden="true">
-        <img src="/crops/tomato.webp" alt="" width={900} height={1125} />
+        <img src={`/crops/${crop}.webp`} alt="" width={900} height={1125} />
         <p>Grown here. Sold fair.</p>
       </div>
     </div>

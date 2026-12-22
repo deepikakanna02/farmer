@@ -30,7 +30,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Choose a new password">
+    <AuthLayout crop="brinjal" title="Choose a new password">
       <form onSubmit={onSubmit} className="form">
         <Field label="New password" type="password" autoComplete="new-password" minLength={8} maxLength={72} hint="At least 8 characters" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Field label="New password again" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />

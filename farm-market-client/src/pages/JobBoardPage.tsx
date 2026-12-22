@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Badge, Button, Dialog, Empty, ErrorNote, Field, PageHead, Skeletons } from '../components/ui';
+import Band from '../components/Band';
+import { Badge, Button, Dialog, Empty, ErrorNote, Field, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { ago } from '../lib/format';
 import { toast } from '../lib/toast';
@@ -105,7 +106,7 @@ export default function JobBoardPage() {
 
   return (
     <>
-      <PageHead title="Jobs" action={rep && <Button onClick={() => setPosting(true)}>Post a job</Button>}>Field work, storage and harvest jobs around the farms.</PageHead>
+      <Band crop="carrot" title="Jobs" action={rep && <Button onClick={() => setPosting(true)}>Post a job</Button>}>Field work, storage and harvest jobs around the farms.</Band>
       <ErrorNote onRetry={jobs.reload}>{jobs.error}</ErrorNote>
       {!jobs.data && !jobs.error && <Skeletons className="stack-list" />}
       {jobs.data?.length === 0 && <Empty title="No jobs right now">{rep ? 'Post one and farmers and buyers can apply.' : 'New jobs show up here.'}</Empty>}

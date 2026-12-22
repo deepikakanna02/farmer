@@ -1,41 +1,16 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { SPIN, fit, spinFrames, stamp } from './canvas';
 import { Frames } from './frames';
 import type { Star } from './crops';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SPIN = 36;
 const POUR = 38;
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const smooth = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Fits the canvas to its box on sharp screens, without spending memory on more than 2 pixels per point. */
-function fit(canvas: HTMLCanvasElement) {
-  const ratio = Math.min(2, window.devicePixelRatio || 1);
-  const { clientWidth: w, clientHeight: h } = canvas;
-  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-  }
-  const ctx = canvas.getContext('2d')!;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  ctx.imageSmoothingQuality = 'high';
-  return { ctx, w, h };
-}
-
-const stamp = (ctx: CanvasRenderingContext2D, img: HTMLImageElement | undefined, x: number, y: number, height: number, turn: number) => {
-  if (!img || height <= 0) return;
-  const width = height * (img.naturalWidth / img.naturalHeight);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(turn);
-  ctx.drawImage(img, -width / 2, -height / 2, width, height);
-  ctx.restore();
-};
 
 /** Small vegetables that fall past the big one. x and speed are fixed so the picture is the same on every visit. */
 const FALLING = [
@@ -50,11 +25,11 @@ export type Landing = { show: (crop: Star) => void; stop: () => void };
 /** Smooth scrolling and everything that moves with it. Never loaded when the visitor asked for less motion. */
 export function startMotion(root: HTMLElement, first: Star): Landing {
   const small = window.matchMedia('(max-width: 760px)');
+  const upright = window.matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)');
   const lenis = new Lenis({ anchors: true });
   lenis.on('scroll', ScrollTrigger.update);
 
-  const spinOf = (crop: Star) => new Frames((i) => `/spin/${crop}/${small.matches ? 's' : 'l'}/${String(i).padStart(2, '0')}.webp`, SPIN);
-  let spin = spinOf(first);
+  let spin = spinFrames(first);
   let next: Frames | null = null;
   let wanted = first;
   const swap = { t: 1 };
@@ -74,7 +49,7 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
     const box = stage.getBoundingClientRect();
     if (box.bottom < 0) return;
     const { ctx, w, h } = fit(stageCanvas);
-    const narrow = w <= 760;
+    const narrow = upright.matches;
     const s = Math.max(0, -box.top / h);
     ease.x += (pointer.x - ease.x) * 0.06;
     ease.y += (pointer.y - ease.y) * 0.06;
@@ -85,7 +60,7 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
     const leaving = swap.t < 0.5;
     const hop = leaving ? smooth(swap.t * 2) : 1 - smooth((swap.t - 0.5) * 2);
     const x = mix(0.5, narrow ? 0.54 : 0.69, into) * w + ease.x * 26;
-    const y = mix(narrow ? 0.72 : 0.80, narrow ? 0.45 : 0.50, into) * h + ease.y * 18 + Math.sin(time * 1.1) * 5 - hop * h * 1.05 * (leaving ? 1 : 1);
+    const y = mix(narrow ? 0.72 : 0.80, narrow ? 0.45 : 0.50, into) * h + ease.y * 18 + Math.sin(time * 1.1) * 5 - hop * h * 1.05;
     const height = mix(narrow ? 0.60 : 0.98, narrow ? 0.62 : 1.04, into) * h;
     const position = (s * 0.72 + time * 0.018 + ease.x * 0.10 + hop * 0.5) * SPIN;
     const turn = mix(0.02, 0.12, into) + pinned * 0.22 + ease.x * 0.05 + hop * 0.5;
@@ -123,7 +98,9 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
     if (!img) return;
     pour.classList.add('is-moving');
     const { ctx, w, h } = fit(pourCanvas);
-    stamp(ctx, img, w / 2, h / 2, Math.min(h, w * (img.naturalHeight / img.naturalWidth)), 0);
+    // Against the left edge, where the upper crate comes in.
+    const tall = Math.min(h, w * (img.naturalHeight / img.naturalWidth));
+    stamp(ctx, img, tall * (img.naturalWidth / img.naturalHeight) / 2, h / 2, tall, 0);
   };
 
   // ---- vegetables dropped into the footer, which can be pushed around ----
@@ -134,6 +111,7 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
     if (box.top > window.innerHeight * 0.55) { if (box.top > window.innerHeight) balls = null; return; }
     const { ctx, w, h } = fit(footerCanvas);
     const n = w < 760 ? 6 : 16;
+    const ground = h - (w < 760 ? 58 : 38); // the small print stays readable below
     balls ??= Array.from({ length: n }, (_, i) => ({ x: w * ((i * 0.618) % 1), y: -60 - i * 70, vx: ((i % 5) - 2) * 0.7, vy: 0, r: (w < 760 ? 20 : 34) + (i % 4) * 7, a: i, va: 0, i }));
     const px = pointer.px - box.left;
     const py = pointer.py - box.top;
@@ -147,7 +125,7 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
       b.vx *= 0.992;
       if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > w - b.r) { b.x = w - b.r; b.vx = -Math.abs(b.vx) * 0.6; }
-      if (b.y > h - b.r) { b.y = h - b.r; b.vy = Math.abs(b.vy) < 1.2 ? 0 : -b.vy * 0.42; b.vx *= 0.97; }
+      if (b.y > ground - b.r) { b.y = ground - b.r; b.vy = Math.abs(b.vy) < 1.2 ? 0 : -b.vy * 0.42; b.vx *= 0.97; }
       b.a += b.vx / b.r;
     }
     for (let i = 0; i < balls.length; i += 1) for (let j = i + 1; j < balls.length; j += 1) {
@@ -187,8 +165,9 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
     all('[data-words]').filter((el) => el.getBoundingClientRect().top > window.innerHeight).forEach((el) => {
       gsap.from(el.querySelectorAll('.word > span'), { yPercent: 105, duration: 0.8, ease: 'power4.out', stagger: 0.07, scrollTrigger: { trigger: el, start: 'top 86%', once: true } });
     });
+    // Only faded, never hidden: tabbing into something further down has to find it.
     all('[data-rise]').filter((el) => el.getBoundingClientRect().top > window.innerHeight).forEach((el) => {
-      gsap.from(el.children, { y: 44, autoAlpha: 0, duration: 0.7, ease: 'power3.out', stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+      gsap.from(el.children, { y: 44, opacity: 0, duration: 0.7, ease: 'power3.out', stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
     });
     gsap.fromTo('.stall-photo', { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: '.stall', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.fromTo('.wordmark', { yPercent: 38 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.closing', start: 'top bottom', end: 'bottom bottom', scrub: true } });
@@ -199,7 +178,7 @@ export function startMotion(root: HTMLElement, first: Star): Landing {
       if (crop === wanted) return;
       wanted = crop;
       next?.stop();
-      const coming = spinOf(crop);
+      const coming = spinFrames(crop);
       next = coming;
       void coming.ready.then(() => {
         if (next !== coming) return;

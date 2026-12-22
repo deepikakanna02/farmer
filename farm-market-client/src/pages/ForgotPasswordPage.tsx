@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset your password" lead={done ? undefined : 'We will email you a link that works for one hour.'}>
+    <AuthLayout crop="carrot" title="Reset your password" lead={done ? undefined : 'We will email you a link that works for one hour.'}>
       {done ? <p className="lead" role="status">{done}</p> : (
         <form onSubmit={onSubmit} className="form">
           <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

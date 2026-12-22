@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ImagePlus, X } from 'lucide-react';
-import { Button, CropPicture, ErrorNote, Field, PageHead } from '../components/ui';
+import Band from '../components/Band';
+import { Button, CropTile, ErrorNote, Field } from '../components/ui';
+import { cropLook } from '../lib/crops';
 import { kg, money } from '../lib/format';
 import { toast } from '../lib/toast';
 import api, { errorMessage } from '../services/api';
@@ -49,7 +51,7 @@ export default function CreateAdPage() {
 
   return (
     <>
-      <PageHead title="List a crop">A representative checks it before buyers can see it.</PageHead>
+      <Band title="List a crop" crop={cropLook(form.cropName).star || 'capsicum'}>A representative checks it before buyers can see it.</Band>
       <div className="create">
         <form className="form panel" onSubmit={onSubmit}>
           <Field label="Crop" maxLength={80} placeholder="Basmati rice" {...bind('cropName')} />
@@ -89,7 +91,7 @@ export default function CreateAdPage() {
         <aside aria-hidden="true">
           <p className="muted">How buyers will see it</p>
           <div className="listing"><div className="lift-face">
-            <span className="listing-picture">{previews[0] ? <img className="crop-picture" src={previews[0]} alt="" /> : <CropPicture ad={{ cropName: form.cropName || 'Crop' }} />}</span>
+            <span className="listing-picture">{previews[0] ? <img className="crop-picture" src={previews[0]} alt="" /> : <CropTile ad={{ cropName: form.cropName || 'Crop' }} />}</span>
             <span className="listing-text">
               <span className="listing-top"><b>{form.cropName || 'Your crop'}</b><span className="price">{money(Number(form.pricePerKg) || 0)}<small>/kg</small></span></span>
               <span>{[form.village, form.state].filter(Boolean).join(', ') || 'Village, State'}</span>

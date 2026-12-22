@@ -6,7 +6,7 @@ import DemoButtons from '../components/DemoButtons';
 import PracticeDeal from '../components/PracticeDeal';
 import { ButtonLink } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { STARS } from '../lib/crops';
+import { STARS, cropLook } from '../lib/crops';
 import { money } from '../lib/format';
 import type { Landing } from '../lib/landingMotion';
 import { reducedMotion } from '../lib/motion';
@@ -14,10 +14,9 @@ import { toast } from '../lib/toast';
 import { errorMessage } from '../services/api';
 import '../styles/landing.css';
 
-const SHELF: [file: string, name: string, search: string, price: number, tint: string][] = [
-  ['tomato', 'Tomato', 'Tomato', 24, '#f3b9ad'], ['brinjal', 'Brinjal', 'Brinjal', 32, '#d8c9ea'], ['carrot', 'Carrot', 'Carrot', 29, '#f9dba9'],
-  ['capsicum', 'Capsicum', 'Capsicum', 48, '#bfe0c4'], ['onion', 'Red onion', 'Onion', 21, '#f2c6d3'], ['potato', 'Potato', 'Potato', 16, '#e9dcc3'],
-  ['chilli', 'Green chilli', 'Chilli', 42, '#d5e6a8'], ['mango', 'Alphonso mango', 'Mango', 180, '#bfdcea'],
+const SHELF: [file: string, name: string, search: string, price: number][] = [
+  ['tomato', 'Tomato', 'Tomato', 24], ['brinjal', 'Brinjal', 'Brinjal', 32], ['carrot', 'Carrot', 'Carrot', 29], ['capsicum', 'Capsicum', 'Capsicum', 48],
+  ['onion', 'Red onion', 'Onion', 21], ['potato', 'Potato', 'Potato', 16], ['chilli', 'Green chilli', 'Chilli', 42], ['mango', 'Alphonso mango', 'Mango', 180],
 ];
 
 const PROMISES = [
@@ -78,10 +77,10 @@ function Shelf() {
         const { scrollLeft, clientWidth, scrollWidth } = e.currentTarget;
         setEnds({ start: scrollLeft < 8, end: scrollLeft + clientWidth > scrollWidth - 8 });
       }}>
-        {SHELF.map(([file, name, search, price, tint]) => (
+        {SHELF.map(([file, name, search, price]) => (
           <li key={file}>
             <button type="button" onClick={() => open(name, search)} disabled={Boolean(busy)} aria-busy={busy === name || undefined}>
-              <span className="shelf-picture" style={{ background: tint }}>
+              <span className="shelf-picture" style={{ background: cropLook(file).tint }}>
                 <img src={`/tiles/${file}.webp`} alt="" width={720} height={900} loading="lazy" />
                 <img src={`/crops/${file}.webp`} alt="" width={900} height={1125} loading="lazy" />
                 <i aria-hidden="true">{busy === name ? 'Opening the market' : 'See it in the market'}</i>

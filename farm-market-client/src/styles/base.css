@@ -3,6 +3,7 @@
 @font-face { font-family: 'Anek Latin'; src: url('/fonts/anek-rupee.woff2') format('woff2'); font-weight: 100 800; font-display: swap; unicode-range: U+20B9; }
 
 :root {
+  --edge: max(clamp(18px, 2.6vw, 44px), 50vw - 760px);
   --ink: #17251b;
   --soft: #4a594e;
   --line: #d8ddd6;
@@ -22,13 +23,21 @@
   accent-color: var(--green);
 }
 
+/* The colours each vegetable brings along. */
+[data-crop='tomato'] { --deep: #35060a; --bright: #cf2413; --mid: #9c150d; }
+[data-crop='brinjal'] { --deep: #2c0d3f; --bright: #8a49ae; --mid: #652a86; }
+[data-crop='carrot'] { --deep: #471700; --bright: #d95c0b; --mid: #a23d05; }
+[data-crop='capsicum'] { --deep: #0a2408; --bright: #3a8527; --mid: #1f5a17; }
+[data-crop='crate'] { --deep: #e39a1a; --bright: #f7c04a; --mid: #f2b632; }
+[data-crop='other'] { --deep: #17251b; --bright: #17251b; --mid: #17251b; }
+
 *, ::before, ::after { box-sizing: border-box; }
 html { font: 17px/1.5 'Anek Latin', system-ui, sans-serif; -webkit-text-size-adjust: 100%; background: var(--bg); color: var(--ink); }
 body, h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 fieldset { border: 0; padding: 0; min-width: 0; }
 h1, h2, h3 { line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; font-weight: 700; }
-h1, .page-head h1 { font-family: var(--display); font-weight: 400; letter-spacing: -0.01em; }
+h1, h2 { font-family: var(--display); font-weight: 400; letter-spacing: -0.008em; }
 p { text-wrap: pretty; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--green); text-underline-offset: 3px; }
@@ -75,6 +84,9 @@ main:focus { outline: none; }
 .error-note svg { flex: none; }
 .error-note .btn { margin-left: auto; color: inherit; }
 .crop-picture { width: 100%; height: 100%; object-fit: cover; }
+.crop-tile { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
+.crop-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 320ms, transform 900ms var(--ease); }
+.crop-tile img + .crop-picture { opacity: 0; transform: scale(1.14); }
 
 /* The shadow is its own layer, so moving it never repaints the card. */
 .lift { position: relative; }
@@ -86,7 +98,7 @@ main:focus { outline: none; }
 }
 
 .chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-bottom: 18px; }
-.chart h2 { font-size: 1.15rem; }
+.chart h2 { font-size: 1.45rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px; margin-inline: -8px; }
 .legend button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 2px 8px; border: 0; border-radius: 6px; background: none; font-size: 0.9rem; }
 .legend button[aria-pressed='false'] { color: var(--soft); text-decoration: line-through; }
@@ -131,7 +143,10 @@ main:focus { outline: none; }
 .toast button { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; flex: none; border: 0; border-radius: 6px; background: none; color: #c5d2c7; }
 
 .page-loading { min-height: 100vh; }
-.lost { display: grid; place-items: center; align-content: center; gap: 20px; min-height: 100vh; }
+.lost { display: grid; min-height: 100svh; padding: 10px; }
+.lost .band { min-height: 0; margin: 0; }
+.lost .band h1 { max-width: 9ch; font-size: clamp(3rem, 13vw, 12rem); line-height: 0.88; }
+.lost .turning { right: 4%; top: 58%; height: 104%; }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
 ::view-transition-group(crop-picture) { animation-duration: 300ms; animation-timing-function: var(--ease); }

@@ -4,6 +4,8 @@ export class Frames {
   private stopped = false;
   private url: (i: number) => string;
   readonly count: number;
+  /** Every picture has arrived, or was tried. */
+  done = false;
   readonly ready: Promise<void>;
 
   constructor(url: (i: number) => string, count: number) {
@@ -26,7 +28,7 @@ export class Frames {
     const queue = order.slice(1);
     void Promise.all(Array.from({ length: 6 }, async () => {
       while (queue.length && !this.stopped) await fetchOne(queue.shift()!);
-    }));
+    })).then(() => { this.done = true; });
   }
 
   /** The picture at a position, or the closest one that has arrived. `loop` joins the end to the start. */

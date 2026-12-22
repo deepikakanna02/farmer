@@ -13,10 +13,7 @@
 @media (hover: hover) { .site-head a:hover { text-decoration-color: currentColor; } }
 
 /* ---- the big vegetable: one sticky canvas over the first two sections ---- */
-.stage { position: relative; --deep: #35060a; --bright: #cf2413; --mid: #9c150d; }
-[data-crop='brinjal'] { --deep: #1a0626; --bright: #7c3aa0; --mid: #4c1a69; }
-[data-crop='carrot'] { --deep: #471700; --bright: #d95c0b; --mid: #a23d05; }
-[data-crop='capsicum'] { --deep: #0a2408; --bright: #3a8527; --mid: #1f5a17; }
+.stage { position: relative; }
 .stage-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .stage-canvas { position: sticky; top: 0; display: block; width: 100%; height: 100svh; }
 .hero { position: relative; height: 100svh; min-height: 560px; background: radial-gradient(60% 50% at 70% 20%, #fff, transparent), linear-gradient(#eef1ec, var(--bg)); overflow: clip; }
@@ -38,7 +35,7 @@
 .star-back { overflow: clip; background: var(--deep); }
 .star-back::before, .star-back::after { content: ''; position: absolute; inset: 0; }
 .star-back::before { background: linear-gradient(var(--bright), var(--mid) 42%, var(--deep) 88%); transition: opacity 500ms; }
-.star-back h2 { position: relative; padding: 3svh var(--gap) 0; font-size: min(calc(86vw / var(--n)), 34svh); line-height: 1; white-space: nowrap; }
+.star-back h2 { position: relative; padding: 3svh var(--gap) 0; font-size: min(calc(86vw / var(--n)), calc((130vw - 546px) / var(--n)), 34svh); line-height: 1; white-space: nowrap; }
 .star-back h2 span:not(.sr-only) { display: inline-block; animation: letter 700ms var(--ease) backwards; animation-delay: calc(var(--i) * 34ms); }
 @keyframes letter { from { transform: translateY(60%) rotate(8deg); opacity: 0; } }
 .star-front { z-index: 2; pointer-events: none; }
@@ -87,9 +84,10 @@
 .pour { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: 5vw; margin: 0 10px; padding: clamp(32px, 4vw, 64px) calc(var(--gap) - 10px); border-radius: 14px; background: var(--field); }
 .pour h2 { grid-column: 1 / -1; font-size: clamp(2.6rem, 8vw, 7.6rem); }
 .pour-link { grid-column: 1 / -1; justify-self: start; margin-top: 24px; }
-.pour-reel { height: 210svh; }
-.pour-reel > div { position: sticky; top: 2svh; height: 96svh; }
-.pour-canvas, .pour-reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pour-reel { height: 210svh; margin-left: calc(10px - var(--gap)); }
+/* The upper crate comes in from the left edge of the section, and fades out where the picture ends above. */
+.pour-reel > div { position: sticky; top: 0; height: 98svh; mask-image: linear-gradient(transparent, #000 9%); }
+.pour-canvas, .pour-reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left; }
 .pour-reel.is-moving img { visibility: hidden; }
 .pour ul { display: flex; flex-direction: column; justify-content: space-around; padding: 34svh 0 22svh; }
 .pour h3 { font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 2.6vw, 2.5rem); letter-spacing: -0.01em; }
@@ -181,13 +179,14 @@
   .star-facts { max-width: none; bottom: 128px; }
   .star-pick { right: auto; left: var(--gap); bottom: 28px; }
 }
-@media (max-width: 760px) {
+/* Phones, and tablets held upright. The same query is in landingMotion.ts. */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .site-head nav { display: none; }
   .site-head { grid-template-columns: auto auto; justify-content: space-between; padding-block: 14px; }
   .hero h1 { padding-top: 78px; font-size: 12.2vw; }
   .hero-lead { position: static; margin: 14px var(--gap) 0; max-width: 34ch; font-size: 1.08rem; }
   .hero-still { top: 72%; height: 60%; }
-  .hero-card { left: 12px; right: 12px; bottom: 12px; width: auto; padding: 14px; gap: 10px; }
+  .hero-card { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: 460px; margin-inline: auto; padding: 14px; gap: 10px; }
   .hero-card .demo .btn { padding-inline: 8px; font-size: 0.94rem; }
   .hero-card .demo .btn svg { display: none; }
   .star { height: 180svh; }
@@ -198,11 +197,12 @@
   .star-facts { flex-wrap: wrap; gap: 8px 24px; bottom: 116px; font-size: 0.96rem; }
   .star-facts p:first-child { max-width: none; width: 100%; }
   .star-pick button { width: 66px; height: 66px; }
-  .shelf li { flex-basis: 72vw; }
+  .shelf li { flex-basis: min(72vw, 380px); }
   .pour, .stall, .closing { padding-inline: 18px; }
   .pour { grid-template-columns: minmax(0, 1fr); }
-  .pour-reel { height: 160svh; margin-inline: -14px; }
-  .pour-reel > div { height: 88svh; }
+  .pour-reel { margin-inline: -18px; }
+  .pour-reel { height: calc(122vw + 75svh); }
+  .pour-reel > div { top: 0; height: 122vw; }
   .pour ul { gap: 40px; padding: 30px 0 40px; }
   .deal { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .landing .deal h2 { font-size: 24vw; }
@@ -210,7 +210,11 @@
   .join > div { flex-wrap: wrap; }
   .join input { flex-basis: 100%; }
   .closing { min-height: 78svh; }
-  .nudge { right: 8px; bottom: 8px; }
+  /* The words would cover the page on a phone, so the vegetable stands on a white disc and keeps its label for screen readers. */
+  .nudge { right: 10px; bottom: 10px; }
+  .nudge > button { padding: 5px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); }
+  .nudge > button[aria-expanded='false'] span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .wordmark { font-size: 14.6vw; }
   .nudge > button img { width: 52px; height: 62px; }
 }
 @media (prefers-reduced-motion: reduce) {

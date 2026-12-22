@@ -2,10 +2,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, MessageCircle } from 'lucide-react';
+import { Turning, fitTitle } from '../components/Band';
 import OfferCard from '../components/OfferCard';
 import { Badge, Button, CropPicture, Dialog, Empty, ErrorNote, Field, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { adStatus } from '../lib/ads';
+import { cropLook } from '../lib/crops';
 import { date, kg, money } from '../lib/format';
 import { toast } from '../lib/toast';
 import { useApi } from '../lib/useApi';
@@ -192,14 +194,31 @@ export default function AdDetailsPage() {
   const myOpenOffer = buyer && offers.data?.some((o) => ['pending', 'countered'].includes(o.status));
   // This endpoint knows the listing already, so it does not repeat it inside each offer.
   const listed = offers.data?.map((o) => ({ ...o, adId: ad }));
+  const look = cropLook(ad.cropName);
+  const place = `${ad.farmLocation.village}, ${ad.farmLocation.state}`;
   return (
     <>
-      <Link className="back" to="/market" viewTransition><ArrowLeft size={18} aria-hidden="true" />{user?.role === 'farmer' ? 'My crops' : 'All listings'}</Link>
+      <header className="crop-stage" data-crop={look.star || 'other'}>
+        <div className="crop-stage-picture" style={{ viewTransitionName: 'crop-picture' }}>
+          {look.star ? <Turning crop={look.star} /> : <CropPicture eager decorative ad={look.file ? { cropName: ad.cropName } : ad} />}
+        </div>
+        <Link className="back" to="/market" viewTransition><ArrowLeft size={18} aria-hidden="true" />{user?.role === 'farmer' ? 'My crops' : 'All listings'}</Link>
+        <h1 style={fitTitle(ad.cropName.split(' '))}>{ad.cropName}</h1>
+        <div className="crop-stage-foot">
+          <p className="big-price">{money(ad.pricePerKg)}<small>/kg</small></p>
+          <div>
+            <p>{kg(ad.availableQuantity)} of {kg(ad.quantity)} left</p>
+            <div className="meter" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, ad.availableQuantity / Math.max(ad.quantity, 1))})` }} /></div>
+          </div>
+          <p>{place}</p>
+          {buyer ? ad.isVerified && <p className="checked"><BadgeCheck size={22} aria-hidden="true" />Verified</p> : <Badge status={status} />}
+        </div>
+      </header>
       <div className="detail">
         <div>
-          <div className="detail-picture" style={{ viewTransitionName: 'crop-picture' }}>
-            <CropPicture eager ad={{ cropName: ad.cropName, images: ad.images.slice(photo) }} />
-          </div>
+          {ad.images.length > 0 && (
+            <div className="detail-picture"><CropPicture eager ad={{ cropName: ad.cropName, images: ad.images.slice(photo) }} /></div>
+          )}
           {ad.images.length > 1 && (
             <div className="thumbs">
               {ad.images.map((src, i) => (
@@ -215,19 +234,11 @@ export default function AdDetailsPage() {
             <div><dt>Farmer</dt><dd>{ad.farmerId?.name || 'Closed account'}</dd></div>
             {ad.isVerified && <div><dt>Checked by</dt><dd>{ad.verifiedBy?.name || 'A representative'}</dd></div>}
           </dl>
+          {ad.market !== undefined && <section><h2 className="sub">Against the market</h2><PriceRange ad={ad} /></section>}
         </div>
 
         <aside>
-          <div className="panel buy">
-            <h1>{ad.cropName}{ad.isVerified && <BadgeCheck size={24} aria-label="Verified" />}</h1>
-            <p className="big-price">{money(ad.pricePerKg)}<small>/kg</small></p>
-            <p>{kg(ad.availableQuantity)} of {kg(ad.quantity)} left</p>
-            <div className="meter" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, ad.availableQuantity / Math.max(ad.quantity, 1))})` }} /></div>
-            {!buyer && <Badge status={status} />}
-            {ad.rejectionReason && <ErrorNote>{ad.rejectionReason}</ErrorNote>}
-            {ad.market !== undefined && <PriceRange ad={ad} />}
-          </div>
-
+          {ad.rejectionReason && <ErrorNote>{ad.rejectionReason}</ErrorNote>}
           {buyer && (
             <div className="panel">
               {!myOpenOffer && ad.availableQuantity > 0 && offers.data && <OfferForm ad={ad} onSent={reload} />}

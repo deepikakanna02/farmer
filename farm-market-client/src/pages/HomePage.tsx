@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { BarList, MonthChart } from '../components/Charts';
-import { ButtonLink, CropPicture, ErrorNote, PageHead, Skeletons } from '../components/ui';
+import Band from '../components/Band';
+import { ButtonLink, CropPicture, ErrorNote, Skeletons } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { kg, money, number, shortMoney } from '../lib/format';
 import { useApi } from '../lib/useApi';
@@ -60,8 +61,10 @@ function TradeHome({ role, name }: { role: 'farmer' | 'buyer'; name: string }) {
   const s = stats.data;
   return (
     <>
-      <PageHead title={`Hello, ${name}`} action={farmer ? <ButtonLink to="/create-ad">List a crop</ButtonLink> : <ButtonLink to="/market">Browse the market</ButtonLink>} />
+      <Band crop="tomato" title={`Hello, ${name}`} action={farmer ? <ButtonLink to="/create-ad">List a crop</ButtonLink> : <ButtonLink to="/market">Browse the market</ButtonLink>} />
       <ErrorNote onRetry={stats.reload}>{stats.error}</ErrorNote>
+      {s && <Figures rows={[[farmer ? 'Sold' : 'Spent', money(s.totals.value)], ['Weight', kg(s.totals.kg)], ['Orders', number(s.totals.orders)]]} />}
+      {!s && !stats.error && <Skeletons className="figures" />}
       <div className="home-grid">
         <div>
         {offers.data && orders.data
@@ -76,7 +79,6 @@ function TradeHome({ role, name }: { role: 'farmer' | 'buyer'; name: string }) {
         <div>
         {s && (
           <section className="panel">
-            <Figures rows={[[farmer ? 'Sold' : 'Spent', money(s.totals.value)], ['Weight', kg(s.totals.kg)], ['Orders', number(s.totals.orders)]]} />
             {s.totals.orders > 0
               ? <MonthChart title={farmer ? 'Sales in the last six months' : 'Spending in the last six months'} months={s.byMonth.map((m) => m.month)} series={s.series} format={money} axis={shortMoney} />
               : <p className="muted">{farmer ? 'Your sales chart starts with your first accepted offer.' : 'Your spending chart starts with your first accepted offer.'}</p>}
@@ -103,8 +105,10 @@ function RepHome({ name }: { name: string }) {
   const s = stats.data;
   return (
     <>
-      <PageHead title={`Hello, ${name}`} action={<ButtonLink to="/market">Review listings</ButtonLink>} />
+      <Band crop="tomato" title={`Hello, ${name}`} action={<ButtonLink to="/market">Review listings</ButtonLink>} />
       <ErrorNote onRetry={stats.reload}>{stats.error}</ErrorNote>
+      {s && <Figures rows={[['Waiting', number(s.totals.waiting)], ['Verified', number(s.totals.verified)], ['Sent back', number(s.totals.rejected)], ['Checked by you', number(s.totals.verifiedByMe)]]} />}
+      {!s && !stats.error && <Skeletons count={4} className="figures" />}
       <div className="home-grid">
         <div>
         {waiting.data && (
@@ -118,7 +122,6 @@ function RepHome({ name }: { name: string }) {
         <div>
         {s && (
           <section className="panel">
-            <Figures rows={[['Waiting', number(s.totals.waiting)], ['Verified', number(s.totals.verified)], ['Sent back', number(s.totals.rejected)], ['Checked by you', number(s.totals.verifiedByMe)]]} />
             <MonthChart title="New listings by month" months={s.byMonth.map((m) => m.month)} series={s.series} names={{ verified: 'Verified', waiting: 'Waiting', rejected: 'Sent back' }} format={number} axis={number} />
           </section>
         )}

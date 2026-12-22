@@ -28,6 +28,19 @@ test('public pages', async ({ page }) => {
   }
 });
 
+test('front page, after scrolling through all of it', async ({ page }) => {
+  await page.goto('/');
+  await page.mouse.move(400, 400);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 500) {
+    await page.mouse.wheel(0, 500);
+    await page.waitForTimeout(120);
+  }
+  await expect(page.locator('.pour-reel.is-moving')).toBeAttached();
+  await page.waitForTimeout(800);
+  await check(page, '/ scrolled');
+});
+
 for (const role of Object.keys(PAGES) as RoleName[]) {
   for (const width of [1280, 390]) {
     test(`${role} pages at ${width} px`, async ({ browser }) => {
