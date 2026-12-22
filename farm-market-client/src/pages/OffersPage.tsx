@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 type Offer = {
   _id: string;
   offerPrice: number;
-  status: 'pending' | 'accepted' | 'rejected';
+  quantity?: number;
+  status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn';
   createdAt: string;
   adId?: { _id: string; cropName: string; pricePerKg: number };
   buyerId?: { name: string; email: string; contactNumber?: string };
@@ -38,7 +39,7 @@ function OffersPage() {
     setRespondingId(offerId);
     try {
       const res = await api.put(`/api/offers/${offerId}/respond`, { action });
-      const updated: Offer = res.data?.data;
+      const updated: Offer = res.data?.data.offer;
       setOffers((prev) => prev.map((o) => (o._id === offerId ? { ...o, status: updated.status } : o)));
       setFeedback((prev) => ({ ...prev, [offerId]: action === 'accept' ? 'Offer accepted!' : 'Offer rejected.' }));
     } catch (err) {
@@ -52,6 +53,8 @@ function OffersPage() {
     pending: 'Pending',
     accepted: 'Accepted',
     rejected: 'Rejected',
+    countered: 'Countered',
+    withdrawn: 'Withdrawn',
   };
 
   return (
@@ -103,7 +106,7 @@ function OffersPage() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
-                <span className="offer-amount">Rs. {offer.offerPrice}/kg</span>
+                <span className="offer-amount">{offer.quantity} kg at Rs. {offer.offerPrice}/kg</span>
                 <span className={`offer-status-badge ${offer.status}`}>{statusLabel[offer.status]}</span>
 
                 {/* Farmer: accept / reject pending offers */}

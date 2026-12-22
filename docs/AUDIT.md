@@ -38,3 +38,16 @@ What was wrong when this work started, how it was confirmed, and what fixed it. 
 | The landing page showed made-up numbers (5,000+ farmers, 24 states) | Removed |
 
 Dead files removed: `vercel.json` (pointed at a missing file), `express-server/`, `setup.js`, `routes/index.js`, `err.log`, three unused components and the Vite starter images.
+
+## Feature review
+
+Every feature was checked from the screen to the database.
+
+| Feature | Found | Now |
+|---|---|---|
+| Offers | No quantity, no reply except yes or no, and "accepted" led nowhere | Counter-offers, withdrawal, and an order with reserved stock |
+| Payments | No screen used them. The browser chose the amount, and a receipt for one order was valid for any other | Tied to an order; the amount comes from the database. Switched off until Razorpay keys are set |
+| Listings | No search, edit or close. Representatives could only approve | Indexed search, filters, sorting, pages; edit, close, reject with a reason |
+| Jobs | Representatives could not see applicants on screen | Applicant list and status, with notifications |
+| Finding out that something happened | You had to look | Live notifications |
+| Overview | None | Sales, spending and verification statistics; market price for each crop |

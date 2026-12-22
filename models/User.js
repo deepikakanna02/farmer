@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema({
     resetPasswordToken: { type: String, default: null },
     resetPasswordExpires: { type: Date, default: null },
     passwordChangedAt: { type: Date, default: null },
+    isDemo: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now }
 });
 

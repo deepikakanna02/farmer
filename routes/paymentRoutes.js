@@ -2,44 +2,66 @@ const router = require('express').Router();
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const { body } = require('express-validator');
+const Order = require('../models/Order');
 const validate = require('../middleware/validate');
-const { protect } = require('../middleware/auth');
-const { positive } = require('../validators');
+const { protect, authorize } = require('../middleware/auth');
+const { mongoId } = require('../validators');
+const { notify } = require('../services/notificationService');
+const { money } = require('../services/dealService');
 const { ApiError, asyncHandler, ok } = require('../utils/http');
 
-const requireKeys = () => {
+const keys = () => {
     const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret } = process.env;
-    if (!keyId || !keySecret) throw new ApiError(503, 'Payments are not switched on');
-    return { keyId, keySecret };
+    return keyId && keySecret ? { keyId, keySecret } : null;
 };
-
+const requireKeys = () => {
+    const found = keys();
+    if (!found) throw new ApiError(503, 'Online payment is not switched on');
+    return found;
+};
 const requiredText = (field) => body(field).isString().notEmpty().withMessage(`${field} is required`);
 
 router.use(protect);
 
-router.post('/create-order', validate(positive('amount', 'Amount', 1e7)), asyncHandler(async (req, res) => {
+router.get('/config', (req, res) => ok(res, { enabled: Boolean(keys()) }));
+
+router.post('/orders/:id', authorize('buyer'), validate(mongoId('id', 'order id')), asyncHandler(async (req, res) => {
     const { keyId, keySecret } = requireKeys();
-    const order = await new Razorpay({ key_id: keyId, key_secret: keySecret }).orders.create({
-        // Razorpay counts in paise and rejects fractions; 45.1 * 100 is 4510.000000000001 in floating point.
-        amount: Math.round(req.body.amount * 100),
+    const order = await Order.findOne({ _id: req.params.id, buyerId: req.user._id });
+    if (!order) throw new ApiError(404, 'Order not found');
+    if (order.status === 'cancelled') throw new ApiError(409, 'This order was cancelled');
+    if (order.paymentStatus === 'paid') throw new ApiError(409, 'This order is already paid');
+    const payment = await new Razorpay({ key_id: keyId, key_secret: keySecret }).orders.create({
+        // The amount comes from the order, never from the browser. Razorpay counts in whole paise.
+        amount: Math.round(order.total * 100),
         currency: 'INR',
-        receipt: `receipt_${Date.now()}`
+        receipt: String(order._id)
     });
-    ok(res, { orderId: order.id, amount: order.amount, currency: order.currency }, 'Payment started', 201);
+    await Order.updateOne({ _id: order._id }, { razorpayOrderId: payment.id });
+    ok(res, { keyId, razorpayOrderId: payment.id, amount: payment.amount, currency: payment.currency }, 'Payment started', 201);
 }));
 
-router.post('/verify-payment', validate(
-    requiredText('order_id'), requiredText('payment_id'), requiredText('signature')
+router.post('/orders/:id/verify', authorize('buyer'), validate(
+    mongoId('id', 'order id'), requiredText('paymentId'), requiredText('signature')
 ), asyncHandler(async (req, res) => {
     const { keySecret } = requireKeys();
-    const { order_id: orderId, payment_id: paymentId, signature } = req.body;
-    const expected = crypto.createHmac('sha256', keySecret).update(`${orderId}|${paymentId}`).digest();
-    const given = Buffer.from(signature, 'hex');
-    // Constant-time comparison, so response time does not leak how much of the signature matched.
+    const order = await Order.findOne({ _id: req.params.id, buyerId: req.user._id }).select('+razorpayOrderId');
+    if (!order?.razorpayOrderId) throw new ApiError(404, 'No payment was started for this order');
+    // Signed over the Razorpay id we stored, so a receipt for a cheaper order cannot be reused here.
+    const expected = crypto.createHmac('sha256', keySecret).update(`${order.razorpayOrderId}|${req.body.paymentId}`).digest();
+    const given = Buffer.from(req.body.signature, 'hex');
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
         throw new ApiError(400, 'Payment could not be verified');
     }
-    ok(res, null, 'Payment verified');
+    const paid = await Order.findOneAndUpdate(
+        { _id: order._id, paymentStatus: 'unpaid' }, { paymentStatus: 'paid' }, { returnDocument: 'after' }
+    );
+    if (paid) {
+        await notify(req.app.get('socketio'), paid.farmerId, {
+            type: 'order', link: '/orders', text: `${req.user.name} paid ${money(paid.total)} for ${paid.cropName}`
+        });
+    }
+    ok(res, null, 'Payment received');
 }));
 
 module.exports = router;

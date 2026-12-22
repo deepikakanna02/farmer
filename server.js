@@ -5,10 +5,16 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const { assertEnv } = require('./config/env');
 const createSockets = require('./sockets');
+const { demoEnabled, resetDemo } = require('./services/demoService');
+const { upgradeOldDocuments } = require('./services/upgradeService');
 
 const start = async () => {
     assertEnv();
     await connectDB();
+    const upgraded = await upgradeOldDocuments();
+    if (upgraded) console.log(`Upgraded ${upgraded} older documents`);
+
+    if (demoEnabled()) await resetDemo();
 
     const server = http.createServer(app);
     const io = createSockets(server);

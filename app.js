@@ -45,6 +45,9 @@ app.use('/api/auth', limiter(30, 'Too many attempts. Please wait a few minutes.'
 app.use('/api/ads', require('./routes/adRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/offers', require('./routes/offerRoutes'));
+app.use('/api/orders', require('./routes/orderRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/stats', require('./routes/statsRoutes'));
 app.use('/api/jobs', require('./routes/jobRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));
 
