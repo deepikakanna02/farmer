@@ -248,6 +248,7 @@ main#main:has(.chats) { padding-bottom: 24px; }
   .filter-more { width: 100%; order: 5; }
   .filter-more summary { display: inline-flex; }
   .filter-more[open] summary { margin-bottom: 12px; }
+  .filter-more:not([open]) { width: auto; }
   .search { max-width: none; flex-basis: 100%; }
   .sort { margin-left: 0; }
   .offer, .order { grid-template-columns: 1fr; }

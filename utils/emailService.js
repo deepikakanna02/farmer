@@ -3,13 +3,18 @@ const { env } = require('../config/env');
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const hasSmtp = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+
+/** False only on a production server without mail settings. Development uses a test inbox. */
+const canSendEmail = () => hasSmtp() || !env.isProduction;
+
 /**
  * Creates a transporter.
  * - If SMTP_HOST is set in .env, uses those credentials (Gmail, Outlook, etc.)
  * - Otherwise falls back to Ethereal (fake SMTP — logs a preview URL to console)
  */
 const createTransporter = async () => {
-    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    if (hasSmtp()) {
         return nodemailer.createTransport({
             host: process.env.SMTP_HOST,
             port: Number(process.env.SMTP_PORT) || 587,
@@ -92,4 +97,4 @@ const sendPasswordResetEmail = async (toEmail, name, token) => {
     return info;
 };
 
-module.exports = { sendPasswordResetEmail };
+module.exports = { sendPasswordResetEmail, canSendEmail };

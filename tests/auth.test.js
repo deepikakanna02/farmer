@@ -2,8 +2,8 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { app, request, as } = require('./helpers/api');
 
-jest.mock('../utils/emailService', () => ({ sendPasswordResetEmail: jest.fn().mockResolvedValue() }));
-const { sendPasswordResetEmail } = require('../utils/emailService');
+jest.mock('../utils/emailService', () => ({ sendPasswordResetEmail: jest.fn().mockResolvedValue(), canSendEmail: jest.fn(() => true) }));
+const { sendPasswordResetEmail, canSendEmail } = require('../utils/emailService');
 
 const post = (path, body) => request(app).post(path).send(body);
 const person = { name: 'Asha', email: 'asha@example.com', password: 'password123', role: 'farmer' };
@@ -119,6 +119,14 @@ describe('password reset', () => {
         const { token } = await askForLink();
         await User.updateOne({ email: person.email }, { resetPasswordExpires: new Date(Date.now() - 1) });
         expect((await post(`/api/auth/reset-password/${token}`, { password: 'new-password' })).status).toBe(400);
+    });
+
+    test('says so when the server cannot send email, the same for every address', async () => {
+        for (const email of [person.email, 'nobody@example.com']) {
+            canSendEmail.mockReturnValueOnce(false);
+            const res = await post('/api/auth/forgot-password', { email });
+            expect([res.status, res.body.message]).toEqual([503, expect.stringContaining('no email set up')]);
+        }
     });
 
     test('gives the same answer for unknown emails and when the mail server is down', async () => {
