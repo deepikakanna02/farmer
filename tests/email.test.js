@@ -1,5 +1,5 @@
 const nodemailer = require('nodemailer');
-const { sendPasswordResetEmail } = require('../utils/emailService');
+const { sendPasswordResetEmail, canSendEmail } = require('../utils/emailService');
 
 const saved = { ...process.env };
 const sendMail = jest.fn(async () => ({ messageId: '1' }));
@@ -25,6 +25,8 @@ test('uses a test inbox in development and refuses in production without setting
     delete process.env.SMTP_HOST;
     await sendPasswordResetEmail('asha@example.com', 'Asha', 'abc');
     expect(nodemailer.createTestAccount).toHaveBeenCalled();
+    expect(canSendEmail()).toBe(true);
     process.env.NODE_ENV = 'production';
+    expect(canSendEmail()).toBe(false);
     await expect(sendPasswordResetEmail('asha@example.com', 'Asha', 'abc')).rejects.toThrow('SMTP is not configured');
 });

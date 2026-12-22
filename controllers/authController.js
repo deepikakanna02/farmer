@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { env } = require('../config/env');
-const { sendPasswordResetEmail } = require('../utils/emailService');
+const { sendPasswordResetEmail, canSendEmail } = require('../utils/emailService');
 const { demoEnabled, demoUser } = require('../services/demoService');
 const { ApiError, asyncHandler, ok } = require('../utils/http');
 
@@ -63,6 +63,8 @@ exports.demoLogin = asyncHandler(async (req, res) => {
 });
 
 exports.forgotPassword = asyncHandler(async (req, res) => {
+    // The same answer for every address, so it does not reveal who has an account.
+    if (!canSendEmail()) throw new ApiError(503, 'This server has no email set up, so it cannot send reset links.');
     const user = await User.findOne(byEmail(req));
     // Demo accounts are shared, so nobody may take one over.
     if (user && !user.isDemo) {
