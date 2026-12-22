@@ -73,7 +73,7 @@ flowchart LR
 
 - **5,000 connections at once** with 499 messages a second: all 3,998 messages delivered, p95 6.6 ms, 286 MB. At about 1,000 messages a second one process runs out of CPU and p95 rises to 629 ms.
 - **10 buyers accepting 100 kg each of a 500 kg crop at the same moment:** exactly 5 succeed.
-- **On the live site:** Lighthouse mobile 99 / 100 / 100 / 100, desktop 100 in all four.
+- **On the live site:** Lighthouse mobile 97 / 100 / 100 / 100, desktop 100 in all four.
 
 Load tests ran on one 4-core machine with server, database and clients together, so they contain no network delay. Lighthouse numbers are medians of 3 runs. Web coverage leaves out the three animation files, which need a real browser. Method and full tables: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). What was broken at the start and how it was fixed: [docs/AUDIT.md](docs/AUDIT.md).
 
